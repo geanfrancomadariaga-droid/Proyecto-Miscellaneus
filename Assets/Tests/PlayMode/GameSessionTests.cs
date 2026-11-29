@@ -1,3 +1,4 @@
+using System;
 using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
@@ -121,8 +122,63 @@ public class GameSessionTests
 
         Assert.That(fields, Is.Not.Empty, "La reflexion debe encontrar los campos de respaldo.");
         foreach (FieldInfo field in fields)
-            Assert.That(typeof(Object).IsAssignableFrom(field.FieldType), Is.False,
+            Assert.That(typeof(UnityEngine.Object).IsAssignableFrom(field.FieldType), Is.False,
                 $"{field.Name} no debe ser un UnityEngine.Object.");
+    }
+
+    [Test]
+    public void StartNew_HasInitialPhaseHealthAndNoReturnPoint()
+    {
+        GameSessionData data = GameSession.StartNew();
+
+        Assert.That(data.Phase, Is.EqualTo(DuelPhase.Preparation));
+        Assert.That(data.DuelActive, Is.False);
+        Assert.That(data.CurrentDuel, Is.EqualTo(1));
+        Assert.That(data.PlayerHealth, Is.Null);
+        Assert.That(data.HasReturnPoint, Is.False);
+        Assert.That(data.ConsumeReturnPoint(), Is.Null);
+    }
+
+    [Test]
+    public void DuelActive_OnlyForCombatAndPaused()
+    {
+        GameSessionData data = GameSession.StartNew();
+
+        foreach (DuelPhase phase in Enum.GetValues(typeof(DuelPhase)))
+        {
+            data.Phase = phase;
+            bool expected = phase == DuelPhase.Combat || phase == DuelPhase.Paused;
+            Assert.That(data.DuelActive, Is.EqualTo(expected), phase.ToString());
+        }
+    }
+
+    [Test]
+    public void ConsumeReturnPoint_ReturnsPointOnceThenNull()
+    {
+        GameSessionData data = GameSession.StartNew();
+        var point = new Vector2(3.5f, -2f);
+
+        data.SetReturnPoint(point);
+
+        Assert.That(data.HasReturnPoint, Is.True);
+        Assert.That(data.ConsumeReturnPoint(), Is.EqualTo(point));
+        Assert.That(data.HasReturnPoint, Is.False);
+        Assert.That(data.ConsumeReturnPoint(), Is.Null);
+    }
+
+    [Test]
+    public void StartNew_CreatesIndependentProgression()
+    {
+        GameSessionData first = GameSession.StartNew();
+        first.Progression.RecordVictory(1);
+        Assert.That(first.Progression.SapUnlocked, Is.True);
+
+        GameSessionData second = GameSession.StartNew();
+
+        Assert.That(second.Progression, Is.Not.Null);
+        Assert.That(second.Progression, Is.Not.SameAs(first.Progression));
+        Assert.That(second.Progression.SapUnlocked, Is.False);
+        Assert.That(first.Progression.SapUnlocked, Is.True);
     }
 
     [Test]

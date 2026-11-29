@@ -1,3 +1,5 @@
+using UnityEngine;
+
 /// <summary>
 /// Datos de una partida que deben sobrevivir a los cambios de escena.
 /// Clase C# normal: no es MonoBehaviour ni guarda referencias a objetos de escena.
@@ -5,6 +7,42 @@
 /// </summary>
 public sealed class GameSessionData
 {
+    private Vector2? returnPoint;
+
+    /// <summary>
+    /// Fase de la partida. Preparation significa "partida libre, sin duelo en curso",
+    /// no una escena: el jugador puede estar en el Bosque, la Tienda o la Alquimia.
+    /// </summary>
+    public DuelPhase Phase { get; set; } = DuelPhase.Preparation;
+
+    /// <summary>Hay un duelo en curso, aunque este pausado. Se calcula a partir de Phase.</summary>
+    public bool DuelActive => Phase == DuelPhase.Combat || Phase == DuelPhase.Paused;
+
+    /// <summary>Desbloqueos de la partida; cada partida tiene el suyo.</summary>
+    public DuelProgressionGate Progression { get; } = new DuelProgressionGate();
+
+    /// <summary>Duelo actual, contado desde 1 como en DuelSequenceController.</summary>
+    public int CurrentDuel { get; set; } = 1;
+
+    /// <summary>Vida guardada del jugador; null significa "todavia no se ha guardado".</summary>
+    public int? PlayerHealth { get; set; }
+
+    public bool HasReturnPoint => returnPoint.HasValue;
+
+    /// <summary>Guarda el punto donde reaparecera el jugador al volver al Bosque.</summary>
+    public void SetReturnPoint(Vector2 point)
+    {
+        returnPoint = point;
+    }
+
+    /// <summary>Devuelve el punto de retorno y lo borra; sin punto devuelve null.</summary>
+    public Vector2? ConsumeReturnPoint()
+    {
+        Vector2? point = returnPoint;
+        returnPoint = null;
+        return point;
+    }
+
     public IngredientInventory Inventory { get; } = new IngredientInventory();
 
     // Una reserva por elemento, organizadas igual que en EquippedPotionCharges.
