@@ -26,7 +26,10 @@ public sealed class PotionCraftingController : MonoBehaviour
     // con sequence, las reglas y el registro siguen pasando por DuelSequenceController.
     private GameSessionData session;
 
+    // En el Bosque no hay UI de elaboracion: con SampleScene abierta sola, en Play, se usa desde
+    // el menu del componente en el Inspector. Consume un Fuego como cualquier elaboracion.
     /// <summary>Enlazar una sola vez a Button.onClick. Cada llamada solicita una carga.</summary>
+    [ContextMenu("Elaborar bomba de fuego")]
     public void CraftFireBomb()
     {
         CraftFormula(FireBomb);

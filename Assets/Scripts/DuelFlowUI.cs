@@ -7,20 +7,19 @@ public sealed class DuelFlowUI : MonoBehaviour
     [SerializeField] private DuelSequenceController sequence;
     [SerializeField] private PlayerController movement;
     [SerializeField] private PlayerMeleeAttack attack;
-    [SerializeField] private GameObject movementControls, combatControls, fieldBar, workshop, modal;
+    [SerializeField] private GameObject movementControls, combatControls, fieldBar, modal;
     [SerializeField] private RectTransform inventoryRow;
-    [SerializeField] private Text fieldText, workshopText, modalText;
-    [SerializeField] private Button fieldAction, modalAction, fightButton, returnButton, modifierButton;
-    private bool inWorkshop;
+    [SerializeField] private Text fieldText, modalText;
+    [Tooltip("Boton II de la cabecera: solo se ve durante el combate.")]
+    [SerializeField] private Button pauseButton;
+    [SerializeField] private Button modalAction;
     private Health observed;
 
     private void OnEnable()
     {
         if (sequence == null || movement == null || attack == null || movementControls == null ||
-            combatControls == null || fieldBar == null || workshop == null || inventoryRow == null || modal == null ||
-            fieldText == null || workshopText == null || modalText == null || fieldAction == null ||
-            modalAction == null || fightButton == null || returnButton == null || modifierButton == null ||
-            fieldAction.GetComponentInChildren<Text>(true) == null ||
+            combatControls == null || fieldBar == null || inventoryRow == null || modal == null ||
+            fieldText == null || modalText == null || pauseButton == null || modalAction == null ||
             modalAction.GetComponentInChildren<Text>(true) == null)
         {
             Debug.LogError("DuelFlowUI: faltan referencias. Revisa la integración de tres duelos.", this);
@@ -28,27 +27,14 @@ public sealed class DuelFlowUI : MonoBehaviour
             return;
         }
         sequence.Changed += Refresh;
-        fieldAction.onClick.AddListener(OnFieldAction);
+        pauseButton.onClick.AddListener(OnPause);
         modalAction.onClick.AddListener(OnModalAction);
-        fightButton.onClick.AddListener(sequence.BeginDuel);
-        returnButton.onClick.AddListener(ReturnToField);
         Refresh();
     }
 
-    private void OnFieldAction()
+    private void OnPause()
     {
         if (sequence.Phase == DuelPhase.Combat) sequence.Pause();
-        else if (sequence.Phase == DuelPhase.Preparation)
-        {
-            inWorkshop = true;
-            Refresh();
-        }
-    }
-
-    private void ReturnToField()
-    {
-        inWorkshop = false;
-        Refresh();
     }
 
     private void OnModalAction()
@@ -67,14 +53,14 @@ public sealed class DuelFlowUI : MonoBehaviour
         var phase = sequence.Phase;
         bool preparing = phase == DuelPhase.Preparation;
         bool battling = phase == DuelPhase.Combat;
-        if (!preparing) inWorkshop = false;
-        bool onField = battling || (preparing && !inWorkshop);
+        bool onField = battling || preparing;
         movement.enabled = onField;
         attack.enabled = battling;
         movementControls.SetActive(onField);
         combatControls.SetActive(battling);
         fieldBar.SetActive(onField);
-        workshop.SetActive(inWorkshop);
+        // La pausa solo existe durante el combate; Resume sigue en el modal de pausa.
+        pauseButton.gameObject.SetActive(battling);
         inventoryRow.gameObject.SetActive(preparing);
         modal.SetActive(!preparing && !battling && phase != DuelPhase.Defeated);
 
@@ -89,21 +75,15 @@ public sealed class DuelFlowUI : MonoBehaviour
                 break;
             case DuelPhase.Preparation:
                 // Al recolectar, los contadores dejan visible el punto de Savia al norte.
-                inventoryRow.anchorMin = inWorkshop ? new Vector2(.04f, .71f) : new Vector2(.36f, .03f);
-                inventoryRow.anchorMax = inWorkshop ? new Vector2(.96f, .80f) : new Vector2(.98f, .12f);
+                inventoryRow.anchorMin = new Vector2(.36f, .03f);
+                inventoryRow.anchorMax = new Vector2(.98f, .12f);
                 string objective = sequence.CurrentDuel == 1 ? "Elabora una poción." :
                     sequence.CurrentDuel == 2 ? "Elabora una poción de Savia." :
                     "Elabora una fórmula válida con Doble.";
                 fieldText.text = $"Duelo {sequence.CurrentDuel}/3 · " +
-                    (sequence.CanBeginDuel ? "Todo listo. Visita a la bruja." : objective + " Recoge ingredientes.");
-                workshopText.text = $"Bruja · Preparación {sequence.CurrentDuel}/3\n" +
-                    (sequence.CanBeginDuel ? "Tu poción está lista. Puedes comenzar." : objective);
-                SetCaption(fieldAction, "VISITAR BRUJA");
-                fightButton.interactable = sequence.CanBeginDuel;
-                modifierButton.interactable = sequence.DoubleUnlocked;
+                    (sequence.CanBeginDuel ? "Todo listo. Reta al rival." : objective + " Recoge ingredientes.");
                 break;
             case DuelPhase.Combat:
-                SetCaption(fieldAction, "PAUSA");
                 if (observed != null) UpdateOpponentLabel(observed.CurrentHealth, observed.MaxHealth);
                 break;
             case DuelPhase.Reward:
@@ -134,15 +114,10 @@ public sealed class DuelFlowUI : MonoBehaviour
 
     private void OnDisable()
     {
-        if (sequence != null)
-        {
-            sequence.Changed -= Refresh;
-            if (fightButton != null) fightButton.onClick.RemoveListener(sequence.BeginDuel);
-        }
+        if (sequence != null) sequence.Changed -= Refresh;
         if (observed != null) observed.HealthChanged -= UpdateOpponentLabel;
-        if (fieldAction != null) fieldAction.onClick.RemoveListener(OnFieldAction);
+        if (pauseButton != null) pauseButton.onClick.RemoveListener(OnPause);
         if (modalAction != null) modalAction.onClick.RemoveListener(OnModalAction);
-        if (returnButton != null) returnButton.onClick.RemoveListener(ReturnToField);
         observed = null;
     }
 }

@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEditor;
-using UnityEditor.Events;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -129,6 +128,26 @@ public static class DuelSceneSetupEditor
             Debug.LogError("Abre SampleScene como escena activa, fuera de Play y del modo Prefab.");
             return;
         }
+        if (TryIntegrate(scene, out string error))
+            Debug.Log("Tres duelos vinculados. Revisa SampleScene y guárdala antes de probar el reintento.");
+        else
+            Debug.LogError($"{Operation}: {error}");
+    }
+
+    /// <summary>Entrada para -executeMethod: abre SampleScene, integra y guarda. Lanza si falla.</summary>
+    public static void IntegrateInBatch()
+    {
+        var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+        if (!TryIntegrate(scene, out string error))
+            throw new InvalidOperationException($"{Operation}: {error}");
+        if (!EditorSceneManager.SaveScene(scene))
+            throw new InvalidOperationException($"{Operation}: no se pudo guardar {ScenePath}.");
+        Debug.Log($"{Operation}: {ScenePath} guardada.");
+    }
+
+    private static bool TryIntegrate(Scene scene, out string error)
+    {
+        error = null;
         Undo.IncrementCurrentGroup();
         int group = Undo.GetCurrentGroup();
         Undo.SetCurrentGroupName(Operation);
@@ -177,10 +196,9 @@ public static class DuelSceneSetupEditor
                 list.GetArrayElementAtIndex(i).objectReferenceValue = rivals[i];
             serialized.ApplyModifiedProperties();
 
+            // El Bosque elabora sin UI (T16): la elaboracion visible esta en Alquimia.
             CheckRef(crafting, "inventory", Require<PlayerIngredientInventory>(player));
             CheckRef(crafting, "equipment", Require<EquippedPotionCharges>(player));
-            CheckRef(crafting, "resultText", Require<Text>(Child(canvas, "TextResultadoElaboracion")));
-            CheckRef(crafting, "selectionText", Require<Text>(Child(canvas, "TextFormulaSeleccionada")));
             CheckRef(defeat, "playerHealth", Require<Health>(player));
             CheckRef(defeat, "playerMovement", Require<PlayerController>(player));
             CheckRef(defeat, "playerBody", Require<Rigidbody2D>(player));
@@ -204,16 +222,17 @@ public static class DuelSceneSetupEditor
                 Active(pickup.gameObject, effect != PotionEffect.Savia);
                 if (effect == PotionEffect.Savia) Link(sequence, "sapPickup", pickup);
             }
-            ConfigureUI(canvas, player, sequence, crafting);
+            ConfigureUI(canvas, player, sequence);
             EditorSceneManager.MarkSceneDirty(scene);
             Undo.CollapseUndoOperations(group);
-            Debug.Log("Tres duelos vinculados. Revisa SampleScene y guárdala antes de probar el reintento.", canvas);
+            return true;
         }
         catch (Exception e)
         {
             Undo.FlushUndoRecordObjects();
             Undo.RevertAllDownToGroup(group);
-            Debug.LogError($"{Operation}: {e.Message}");
+            error = e.Message;
+            return false;
         }
     }
 
@@ -577,6 +596,77 @@ public static class DuelSceneSetupEditor
         }
     }
 
+    private const string RetireOperation = "Retirar mesa de la bruja";
+
+    [MenuItem("Tools/Miscellaneus/Retirar mesa de la bruja")]
+    public static void RetireWitchTable()
+    {
+        var scene = SceneManager.GetActiveScene();
+        if (EditorApplication.isPlayingOrWillChangePlaymode || scene.path != ScenePath ||
+            PrefabStageUtility.GetCurrentPrefabStage() != null)
+        {
+            Debug.LogError("Abre SampleScene como escena activa, fuera de Play y del modo Prefab.");
+            return;
+        }
+        if (TryRetireWitchTable(scene, out string error))
+            Debug.Log("Mesa de la bruja retirada del Bosque y pausa con II. Revisa SampleScene y guárdala.");
+        else
+            Debug.LogError($"{RetireOperation}: {error}");
+    }
+
+    /// <summary>Entrada para -executeMethod: abre SampleScene, retira y guarda. Lanza si falla.</summary>
+    public static void RetireWitchTableInBatch()
+    {
+        var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+        if (!TryRetireWitchTable(scene, out string error))
+            throw new InvalidOperationException($"{RetireOperation}: {error}");
+        if (!EditorSceneManager.SaveScene(scene))
+            throw new InvalidOperationException($"{RetireOperation}: no se pudo guardar {ScenePath}.");
+        Debug.Log($"{RetireOperation}: {ScenePath} guardada.");
+    }
+
+    // Idempotente (T16): se elabora en Alquimia y el duelo empieza con RETAR AL RIVAL.
+    // Primero se limpian las referencias y después se borran los objetos, para no dejar
+    // referencias rotas. No toca rivales, ingredientes, jugador, cámara, retos ni la Tienda.
+    private static bool TryRetireWitchTable(Scene scene, out string error)
+    {
+        error = null;
+        Undo.IncrementCurrentGroup();
+        int group = Undo.GetCurrentGroup();
+        Undo.SetCurrentGroupName(RetireOperation);
+        try
+        {
+            var canvas = Root(scene, "Canvas");
+            var ui = Require<DuelFlowUI>(canvas);
+            var crafting = Require<PotionCraftingController>(canvas);
+            var bar = ReadRef<GameObject>(ui, "fieldBar");
+
+            Link(ui, "pauseButton", PauseButton(bar));
+            // El Bosque mantiene el controlador sin UI: sus textos estaban en la mesa.
+            Link(crafting, "resultText", null);
+            Link(crafting, "selectionText", null);
+
+            foreach (string name in new[] { "Mesa de la bruja", "Acción de campo" })
+            {
+                var retired = Unique(canvas.GetComponentsInChildren<Transform>(true)
+                    .Where(t => t.name == name).Select(t => t.gameObject).ToArray(), name, false);
+                if (retired != null)
+                    Undo.DestroyObjectImmediate(retired);
+            }
+
+            EditorSceneManager.MarkSceneDirty(scene);
+            Undo.CollapseUndoOperations(group);
+            return true;
+        }
+        catch (Exception e)
+        {
+            Undo.FlushUndoRecordObjects();
+            Undo.RevertAllDownToGroup(group);
+            error = e.Message;
+            return false;
+        }
+    }
+
     // Objeto raíz colocable: su posición solo se fija al crearlo.
     private static GameObject CreateWorldRoot(Scene scene, string name, Vector3 position, string operation)
     {
@@ -611,8 +701,7 @@ public static class DuelSceneSetupEditor
         return go;
     }
 
-    private static void ConfigureUI(GameObject canvas, GameObject player,
-        DuelSequenceController sequence, PotionCraftingController crafting)
+    private static void ConfigureUI(GameObject canvas, GameObject player, DuelSequenceController sequence)
     {
         var ui = Ensure<DuelFlowUI>(canvas);
         var attack = Require<PlayerMeleeAttack>(player);
@@ -646,11 +735,9 @@ public static class DuelSceneSetupEditor
         Layout(status.gameObject, .02f, .05f, .76f, .95f);
         Link(attack, "testTarget", null);
         Link(attack, "targetHealthLabel", null);
-        var fieldButton = NewButton(bar, "Acción de campo", "VISITAR BRUJA", .77f, .12f, .98f, .88f);
+        // La mesa de la bruja y "Acción de campo" se retiraron en T16: se elabora en Alquimia.
+        var pause = PauseButton(bar);
 
-        var shop = Group(canvas, "Mesa de la bruja");
-        Background(shop, .98f);
-        var objective = NewLabel(shop, "Preparación", 24, .04f, .80f, .96f, .98f);
         var inventoryRow = Group(canvas, "Ingredientes recogidos");
         Layout(inventoryRow, .04f, .71f, .96f, .80f);
         Background(inventoryRow, .85f);
@@ -664,19 +751,6 @@ public static class DuelSceneSetupEditor
             CheckRef(inventoryHUD, fields[i], Require<Text>(Child(canvas, stocks[i])));
             PlaceText(canvas, inventoryRow, stocks[i], i / 3f, 0f, (i + 1) / 3f, 1f);
         }
-        PlaceText(canvas, shop, "TextFormulaSeleccionada", .03f, .62f, .97f, .71f);
-        PlaceText(canvas, shop, "TextResultadoElaboracion", .02f, .21f, .98f, .30f);
-        ExistingButton(canvas, shop, "ButtonCambiarBase", crafting, "NextBase", .04f, .49f, .33f, .60f);
-        ExistingButton(canvas, shop, "ButtonCambiarEfecto", crafting, "NextEffect", .355f, .49f, .645f, .60f);
-        var modifier = ExistingButton(canvas, shop, "ButtonCambiarModificador", crafting, "ToggleModifier", .67f, .49f, .96f, .60f);
-        ExistingButton(canvas, shop, "ButtonElaborarFormula", crafting, "CraftSelectedFormula", .04f, .33f, .33f, .45f);
-        ExistingButton(canvas, shop, "ButtonElaborarBomba", crafting, "CraftFireBomb", .355f, .33f, .645f, .45f);
-        var remove = NewButton(shop, "Retirar carga", "RETIRAR 1 CARGA\nDEL EFECTO ELEGIDO", .67f, .33f, .96f, .45f);
-        if (remove.onClick.GetPersistentEventCount() == 0)
-            UnityEventTools.AddPersistentListener(remove.onClick, crafting.RemoveOneConflictingCharge);
-        CheckClick(remove, crafting, nameof(crafting.RemoveOneConflictingCharge));
-        var back = NewButton(shop, "Recolectar", "VOLVER A RECOLECTAR", .08f, .04f, .46f, .17f);
-        var fight = NewButton(shop, "Comenzar duelo", "COMENZAR DUELO", .54f, .04f, .92f, .17f);
 
         var modal = Group(canvas, "Pantalla de partida");
         Background(modal, .96f);
@@ -688,21 +762,15 @@ public static class DuelSceneSetupEditor
         Link(ui, "movementControls", move);
         Link(ui, "combatControls", combat);
         Link(ui, "fieldBar", bar);
-        Link(ui, "workshop", shop);
         Link(ui, "inventoryRow", Require<RectTransform>(inventoryRow));
         Link(ui, "modal", modal);
         Link(ui, "fieldText", status);
-        Link(ui, "workshopText", objective);
         Link(ui, "modalText", message);
-        Link(ui, "fieldAction", fieldButton);
+        Link(ui, "pauseButton", pause);
         Link(ui, "modalAction", action);
-        Link(ui, "fightButton", fight);
-        Link(ui, "returnButton", back);
-        Link(ui, "modifierButton", modifier);
         Active(move, false);
         Active(combat, false);
         Active(bar, false);
-        Active(shop, false);
         Active(inventoryRow, false);
         Active(modal, true);
         Active(defeatPanel, false);
@@ -848,14 +916,20 @@ public static class DuelSceneSetupEditor
         return button;
     }
 
-    private static Button ExistingButton(GameObject canvas, GameObject parent, string name,
-        PotionCraftingController crafting, string method, float left, float bottom, float right, float top)
+    // Botón II de pausa (T16): 60 x 60 en el borde derecho de la cabecera, sin arte nuevo.
+    // No tiene On Click persistente: DuelFlowUI lo muestra solo en combate y llama a Pause.
+    private static Button PauseButton(GameObject bar)
     {
-        var go = Child(canvas, name);
-        var button = Require<Button>(go);
-        CheckClick(button, crafting, method);
-        Move(go, parent);
-        Layout(go, left, bottom, right, top);
+        var button = NewButton(bar, "Pausa", "II", 0, 0, 1, 1);
+        var rect = Require<RectTransform>(button.gameObject);
+        Undo.RecordObject(rect, Operation);
+        rect.anchorMin = rect.anchorMax = new Vector2(1f, .5f);
+        rect.pivot = new Vector2(1f, .5f);
+        rect.sizeDelta = new Vector2(60f, 60f);
+        rect.anchoredPosition = new Vector2(-12f, 0f);
+        StyleText(button.GetComponentInChildren<Text>(true), 28);
+        if (button.onClick.GetPersistentEventCount() != 0)
+            throw new InvalidOperationException("Pausa recibe el clic en tiempo de juego. Revisa su lista On Click.");
         return button;
     }
 

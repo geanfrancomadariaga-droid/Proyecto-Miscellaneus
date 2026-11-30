@@ -159,18 +159,19 @@ public class DuelSequenceControllerTests : SampleDuelTestFixture
         Assert.That(stock.GetQuantity(PotionEffect.Fuego), Is.EqualTo(4));
         Click("Acción de partida");
         sequence.BeginGame();
-        Click("Acción de campo");
-        Assert.That(Named<Button>("Comenzar duelo").interactable, Is.False);
-        Assert.That(Named<Button>("ButtonCambiarModificador").interactable, Is.False);
-        Click("ButtonCambiarEfecto");
-        Click("ButtonElaborarFormula"); // Ocupa Escarcha sin Doble.
-        Click("ButtonCambiarEfecto");
-        Click("ButtonElaborarFormula"); // Savia bloqueada, pese a tener material.
+        // T16: la mesa del Bosque se retiró; se llama a los métodos que usaban sus botones.
+        Assert.That(sequence.CanBeginDuel, Is.False);
+        Assert.That(sequence.DoubleUnlocked, Is.False);
+        crafting.NextEffect();
+        crafting.CraftSelectedFormula(); // Ocupa Escarcha sin Doble.
+        crafting.NextEffect();
+        crafting.CraftSelectedFormula(); // Savia bloqueada, pese a tener material.
         Assert.That(stock.GetQuantity(PotionEffect.Savia), Is.EqualTo(4));
         Assert.That(charges.GetCharges(PotionEffect.Savia), Is.Zero);
         Assert.That(crafted, Is.EqualTo(1));
-        Click("ButtonElaborarBomba"); // Botón fijo, aunque Savia siga seleccionada.
-        Click("Comenzar duelo");
+        crafting.CraftFireBomb(); // Bomba fija, aunque Savia siga seleccionada.
+        Assert.That(sequence.CanBeginDuel, Is.True);
+        sequence.BeginDuel();
         sequence.BeginDuel();
         AssertOpponents(1);
         Assert.That(sequence.OpponentHealth.MaxHealth, Is.EqualTo(100));
@@ -199,11 +200,11 @@ public class DuelSequenceControllerTests : SampleDuelTestFixture
         Click("Acción de partida");
         sequence.ContinueToPreparation();
         Assert.That(sequence.CurrentDuel, Is.EqualTo(2));
-        Click("Acción de campo");
-        Click("ButtonElaborarBomba");
+        crafting.CraftFireBomb();
         Assert.That(sequence.CanBeginDuel, Is.False);
-        Click("ButtonElaborarFormula"); // Savia después del desbloqueo.
-        Click("Comenzar duelo");
+        crafting.CraftSelectedFormula(); // Savia después del desbloqueo.
+        Assert.That(sequence.CanBeginDuel, Is.True);
+        sequence.BeginDuel();
         AssertOpponents(2);
         Assert.That(sequence.OpponentHealth.MaxHealth, Is.EqualTo(120));
         Assert.That(charges.RemainingCharges, Is.EqualTo(7));
@@ -213,26 +214,27 @@ public class DuelSequenceControllerTests : SampleDuelTestFixture
         Assert.That(rewards, Is.EqualTo(2));
         Assert.That(sequence.DoubleUnlocked, Is.True);
         Click("Acción de partida");
-        Click("Acción de campo");
-        Click("ButtonCambiarModificador"); // Bomba + Savia + Doble, inválida.
+        Assert.That(sequence.DoubleUnlocked, Is.True);
+        crafting.ToggleModifier(); // Bomba + Savia + Doble, inválida.
         int previousCrafts = crafted;
-        Click("ButtonElaborarFormula");
+        crafting.CraftSelectedFormula();
         Assert.That(sequence.CanBeginDuel, Is.False);
         Assert.That(stock.GetQuantity(PotionEffect.Savia), Is.EqualTo(3));
         Assert.That(crafted, Is.EqualTo(previousCrafts));
-        Click("ButtonCambiarEfecto");
-        Click("ButtonCambiarEfecto"); // Escarcha tiene una carga incompatible.
-        Click("ButtonElaborarFormula");
+        crafting.NextEffect();
+        crafting.NextEffect(); // Escarcha tiene una carga incompatible.
+        crafting.CraftSelectedFormula();
         Assert.That(sequence.CanBeginDuel, Is.False);
         Assert.That(charges.GetCharges(PotionEffect.Escarcha), Is.EqualTo(1));
         Assert.That(stock.GetQuantity(PotionEffect.Escarcha), Is.EqualTo(3));
-        Click("Retirar carga");
+        crafting.RemoveOneConflictingCharge();
         Assert.That(sequence.CanBeginDuel, Is.False);
-        Click("ButtonElaborarFormula");
+        crafting.CraftSelectedFormula();
         Assert.That(crafted, Is.EqualTo(previousCrafts + 1));
         Assert.That(charges.GetCharges(PotionEffect.Escarcha), Is.EqualTo(1));
         Assert.That(stock.GetQuantity(PotionEffect.Escarcha), Is.EqualTo(2));
-        Click("Comenzar duelo");
+        Assert.That(sequence.CanBeginDuel, Is.True);
+        sequence.BeginDuel();
         AssertOpponents(3);
         Assert.That(sequence.OpponentHealth.MaxHealth, Is.EqualTo(150));
         Assert.That(player.CurrentHealth, Is.EqualTo(remainingLife));
@@ -310,7 +312,7 @@ public class DuelSequenceControllerTests : SampleDuelTestFixture
         yield return new WaitForFixedUpdate();
         Assert.That(body.linearVelocity.x, Is.LessThan(0f));
         Time.timeScale = .5f;
-        Click("Acción de campo");
+        Click("Pausa");
         sequence.Pause();
         Assert.That(Time.timeScale, Is.Zero);
         Assert.That(sequence.Phase, Is.EqualTo(DuelPhase.Paused));
@@ -447,7 +449,7 @@ public class DuelSequenceControllerTests : SampleDuelTestFixture
         ReachCombat(1);
         var view = All<DuelFlowUI>().Single();
         view.enabled = false;
-        Click("Acción de campo");
+        Click("Pausa");
         Assert.That(sequence.Phase, Is.EqualTo(DuelPhase.Combat));
         var status = Named<Text>("TargetHealth");
         string previous = status.text;
@@ -455,7 +457,7 @@ public class DuelSequenceControllerTests : SampleDuelTestFixture
         Assert.That(status.text, Is.EqualTo(previous));
         view.enabled = true;
         Assert.That(status.text, Does.Contain("95/100"));
-        Click("Acción de campo");
+        Click("Pausa");
         Assert.That(sequence.Phase, Is.EqualTo(DuelPhase.Paused));
     }
 }

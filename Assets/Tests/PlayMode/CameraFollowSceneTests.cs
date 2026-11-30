@@ -71,7 +71,8 @@ public class CameraFollowReturnTests : SampleDuelTestFixture
         yield return null; // Asegura que ya paso el primer LateUpdate.
 
         var follow = All<CameraFollow2D>().Single();
-        Assert.That((Vector2)player.transform.position, Is.EqualTo(ReturnPoint));
+        // Misma tolerancia que la camara: la interpolacion del cuerpo puede dejar ruido de decimales.
+        Assert.That(Vector2.Distance(player.transform.position, ReturnPoint), Is.LessThan(1e-4f));
         CameraFollowAssert.On(follow, ReturnPoint);
         // El jugador empezaba en (0, 0): si hubiera barrido, la camara seguiria cerca del centro.
         Assert.That(follow.transform.position.x, Is.LessThan(-1f));

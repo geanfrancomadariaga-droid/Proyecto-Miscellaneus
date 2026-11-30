@@ -64,9 +64,9 @@ public class RivalChallengeSceneTests : SampleDuelTestFixture
         Assert.That(marker.transform.parent, Is.SameAs(place.transform));
         Assert.That(prompt.transform.IsChildOf(promptButton.transform), Is.False);
 
-        // Se retiran en T16: deben seguir existiendo.
-        Assert.That(Named<Button>("Comenzar duelo"), Is.Not.Null);
-        Assert.That(Named<Button>("Acción de campo"), Is.Not.Null);
+        // Retirados en T16: el duelo empieza con este reto.
+        Assert.That(All<Button>().Any(b => b.name == "Comenzar duelo"), Is.False);
+        Assert.That(All<Button>().Any(b => b.name == "Acción de campo"), Is.False);
     }
 
     [UnityTest]
