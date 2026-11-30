@@ -20,13 +20,36 @@ public sealed class DuelSequenceController : MonoBehaviour
     private PotionCraftingController subscribedCrafting;
     private bool ready, notifying, reloadRequested;
     private float previousTimeScale;
-    public DuelPhase Phase { get; private set; } = DuelPhase.Menu;
+    private DuelPhase currentPhase = DuelPhase.Menu;
+    // Partida capturada en Awake; solo se escribe en ella, nunca en otra.
+    private GameSessionData session;
+
+    /// <summary>
+    /// Fase del duelo. Toda asignacion pasa por este set, que la copia en la partida:
+    /// este controlador es el UNICO escritor de GameSession.Current.Phase en el juego.
+    /// </summary>
+    public DuelPhase Phase
+    {
+        get => currentPhase;
+        private set
+        {
+            currentPhase = value;
+            WritePhaseToSession();
+        }
+    }
     public int CurrentDuel { get; private set; }
     public bool SapUnlocked => gate.SapUnlocked;
     public bool DoubleUnlocked => gate.DoubleUnlocked;
     public bool CanBeginDuel => Available(DuelPhase.Preparation) && gate.Prepared;
     public Health OpponentHealth => fighting != null ? fighting.GetComponent<Health>() : null;
     public event Action Changed;
+
+    private void Awake()
+    {
+        // La sesion se lee solo aqui. Si la partida se crea despues, no se detecta.
+        // Hasta T7 no se lee el estado inicial (fase, duelo, progreso) desde la partida.
+        session = GameSession.Current;
+    }
 
     private void OnEnable()
     {
@@ -36,6 +59,9 @@ public sealed class DuelSequenceController : MonoBehaviour
             return;
         }
         ready = true;
+        // La fase inicial no pasa por el set: se copia aqui para que la partida refleje
+        // al controlador desde que esta activo (empieza en Menu).
+        WritePhaseToSession();
         subscribedDefeat = defeat;
         subscribedCrafting = crafting;
         subscribedDefeat.Defeated += OnDefeat;
@@ -182,6 +208,14 @@ public sealed class DuelSequenceController : MonoBehaviour
     {
         Phase = phase;
         Notify();
+    }
+
+    private void WritePhaseToSession()
+    {
+        // Igual que PlayerHealthSessionSync: si se llamo a StartNew o End,
+        // la partida capturada ya no es la actual y no se escribe nada.
+        if (session != null && session == GameSession.Current)
+            session.Phase = currentPhase;
     }
 
     private void Notify()
