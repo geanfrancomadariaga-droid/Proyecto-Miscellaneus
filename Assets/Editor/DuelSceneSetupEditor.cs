@@ -507,6 +507,76 @@ public static class DuelSceneSetupEditor
         }
     }
 
+    private const string CameraOperation = "Integrar cámara que sigue";
+
+    [MenuItem("Tools/Miscellaneus/Integrar cámara que sigue")]
+    public static void IntegrateCameraFollow()
+    {
+        var scene = SceneManager.GetActiveScene();
+        if (EditorApplication.isPlayingOrWillChangePlaymode || scene.path != ScenePath ||
+            PrefabStageUtility.GetCurrentPrefabStage() != null)
+        {
+            Debug.LogError("Abre SampleScene como escena activa, fuera de Play y del modo Prefab.");
+            return;
+        }
+        if (TryIntegrateCameraFollow(scene, out string error))
+            Debug.Log("Cámara que sigue integrada en el Bosque. Revisa SampleScene y guárdala.");
+        else
+            Debug.LogError($"{CameraOperation}: {error}");
+    }
+
+    /// <summary>Entrada para -executeMethod: abre SampleScene, integra y guarda. Lanza si falla.</summary>
+    public static void IntegrateCameraFollowInBatch()
+    {
+        var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+        if (!TryIntegrateCameraFollow(scene, out string error))
+            throw new InvalidOperationException($"{CameraOperation}: {error}");
+        if (!EditorSceneManager.SaveScene(scene))
+            throw new InvalidOperationException($"{CameraOperation}: no se pudo guardar {ScenePath}.");
+        Debug.Log($"{CameraOperation}: {ScenePath} guardada.");
+    }
+
+    // Idempotente. "Límites del mapa" solo recibe posición y tamaño al crearse (el tamaño es el
+    // valor por defecto de MapBounds2D, 24 x 14), para poder ajustarlo en el Editor.
+    // No mueve la cámara, ni rivales, ingredientes o al jugador.
+    private static bool TryIntegrateCameraFollow(Scene scene, out string error)
+    {
+        error = null;
+        Undo.IncrementCurrentGroup();
+        int group = Undo.GetCurrentGroup();
+        Undo.SetCurrentGroupName(CameraOperation);
+        try
+        {
+            var cameraObject = Root(scene, "Main Camera");
+            // TryGetComponent evita el "falso null" del Editor.
+            if (!cameraObject.TryGetComponent(out Camera view))
+                throw new InvalidOperationException("Falta Camera en Main Camera.");
+            if (!view.orthographic)
+                throw new InvalidOperationException("La cámara de SampleScene debe ser ortográfica.");
+            var player = Root(scene, "Player");
+
+            var limits = Root(scene, "Límites del mapa", false) ??
+                CreateWorldRoot(scene, "Límites del mapa", Vector3.zero, CameraOperation);
+            var mapBounds = Ensure<MapBounds2D>(limits);
+
+            // smoothTime no se escribe: conserva el ajuste del Inspector.
+            var follow = Ensure<CameraFollow2D>(cameraObject);
+            Link(follow, "target", player.transform);
+            Link(follow, "bounds", mapBounds);
+
+            EditorSceneManager.MarkSceneDirty(scene);
+            Undo.CollapseUndoOperations(group);
+            return true;
+        }
+        catch (Exception e)
+        {
+            Undo.FlushUndoRecordObjects();
+            Undo.RevertAllDownToGroup(group);
+            error = e.Message;
+            return false;
+        }
+    }
+
     // Objeto raíz colocable: su posición solo se fija al crearlo.
     private static GameObject CreateWorldRoot(Scene scene, string name, Vector3 position, string operation)
     {

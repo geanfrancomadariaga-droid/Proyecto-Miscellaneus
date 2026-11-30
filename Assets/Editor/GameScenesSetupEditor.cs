@@ -114,7 +114,8 @@ public static class GameScenesSetupEditor
         camera.transform.SetPositionAndRotation(new Vector3(0f, 0f, -10f), Quaternion.identity);
         Ensure<AudioListener>(camera);
         // Datos de camara de URP: mismo ajuste que SampleScene, sin depender del ensamblado en compilacion.
-        foreach (var extra in templateCamera.GetComponents<MonoBehaviour>())
+        // CameraFollow2D no se copia: es solo del Bosque y sus referencias son objetos de SampleScene.
+        foreach (var extra in templateCamera.GetComponents<MonoBehaviour>().Where(c => !(c is CameraFollow2D)))
             CopySettings(extra, EnsureOfType(camera, extra.GetType()));
 
         // EventSystem + InputSystemUIInputModule con las mismas acciones que SampleScene.
