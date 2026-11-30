@@ -327,6 +327,7 @@ public static class ForestMapSetupEditor
     // ---------- Distribución: inicio, tienda, duelo y zonas de ingredientes ----------
 
     private const string LayoutOperation = "Distribuir el bosque";
+    private const float RespawnSeconds = 30f;                                     // CLAUDE.md, Ingredient respawn
     private static readonly Vector2 PlayerStart = new Vector2(0f, 10f);          // arriba
     private static readonly Vector2 DuelSpot = new Vector2(0f, -9f);             // abajo
     private static readonly Vector2 ShopEntrance = new Vector2(-23.5f, 0f);      // borde izquierdo
@@ -368,7 +369,8 @@ public static class ForestMapSetupEditor
     // Idempotente. La distribución es un cambio único de diseño: se aplica SOLO en la ejecución
     // que crea las zonas (cuando aún no existen los puntos _02). Entonces se colocan el jugador,
     // los rivales, el lugar del duelo, la entrada con su retorno y los puntos _01, y se crean
-    // los puntos _02 y _03. Después no se mueve nada; solo se revisa el cableado.
+    // los puntos _02 y _03. Después no se mueve nada; solo se revisa el cableado (Savia, ids
+    // y segundos de reaparición).
     private static bool TryDistribute(Scene scene, out string error)
     {
         error = null;
@@ -421,6 +423,23 @@ public static class ForestMapSetupEditor
                         MoveTo(copy.transform, points[n - 1]);
                     }
                 }
+            }
+
+            // Reaparición: cada punto se identifica por su nombre (único) y reaparece a los 30 s.
+            // Los segundos solo se ponen si aún no tienen valor, para respetar el ajuste del Inspector.
+            var names = new HashSet<string>();
+            foreach (var go in scene.GetRootGameObjects().Where(g => g.name.StartsWith("Pickup_")))
+            {
+                if (!go.TryGetComponent(out IngredientPickup pickup))
+                    throw new InvalidOperationException($"Falta IngredientPickup en {go.name}.");
+                if (!names.Add(go.name))
+                    throw new InvalidOperationException($"Hay dos puntos llamados {go.name}; el nombre es su identificador.");
+                var settings = new SerializedObject(pickup);
+                settings.FindProperty("pointId").stringValue = go.name;
+                var seconds = settings.FindProperty("respawnSeconds");
+                if (seconds.floatValue <= 0f)
+                    seconds.floatValue = RespawnSeconds;
+                settings.ApplyModifiedProperties();
             }
 
             // Todos los puntos de Savia se activan juntos tras el duelo 1.

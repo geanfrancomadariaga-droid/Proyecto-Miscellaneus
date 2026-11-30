@@ -244,6 +244,8 @@ MonoBehaviour:
   ingredient: 1
   amount: 1
   renewable: 1
+  respawnSeconds: 30
+  pointId: Pickup_Escarcha_01
 --- !u!61 &125196175
 BoxCollider2D:
   m_ObjectHideFlags: 0
@@ -2146,6 +2148,8 @@ MonoBehaviour:
   ingredient: 1
   amount: 1
   renewable: 1
+  respawnSeconds: 30
+  pointId: Pickup_Escarcha_03
 --- !u!61 &396364268
 BoxCollider2D:
   m_ObjectHideFlags: 0
@@ -20476,6 +20480,8 @@ MonoBehaviour:
   ingredient: 0
   amount: 1
   renewable: 1
+  respawnSeconds: 30
+  pointId: Pickup_Fuego_01
 --- !u!61 &878173377
 BoxCollider2D:
   m_ObjectHideFlags: 0
@@ -26488,6 +26494,8 @@ MonoBehaviour:
   ingredient: 2
   amount: 1
   renewable: 1
+  respawnSeconds: 30
+  pointId: Pickup_Savia_03
 --- !u!61 &1241349479
 BoxCollider2D:
   m_ObjectHideFlags: 0
@@ -26642,6 +26650,8 @@ MonoBehaviour:
   ingredient: 2
   amount: 1
   renewable: 1
+  respawnSeconds: 30
+  pointId: Pickup_Savia_01
 --- !u!61 &1382753656
 BoxCollider2D:
   m_ObjectHideFlags: 0
@@ -26796,6 +26806,8 @@ MonoBehaviour:
   ingredient: 1
   amount: 1
   renewable: 1
+  respawnSeconds: 30
+  pointId: Pickup_Escarcha_02
 --- !u!61 &1392195796
 BoxCollider2D:
   m_ObjectHideFlags: 0
@@ -27162,6 +27174,8 @@ MonoBehaviour:
   ingredient: 0
   amount: 1
   renewable: 1
+  respawnSeconds: 30
+  pointId: Pickup_Fuego_02
 --- !u!61 &1563855486
 BoxCollider2D:
   m_ObjectHideFlags: 0
@@ -27727,6 +27741,8 @@ MonoBehaviour:
   ingredient: 0
   amount: 1
   renewable: 1
+  respawnSeconds: 30
+  pointId: Pickup_Fuego_03
 --- !u!61 &1892643263
 BoxCollider2D:
   m_ObjectHideFlags: 0
@@ -27881,6 +27897,8 @@ MonoBehaviour:
   ingredient: 2
   amount: 1
   renewable: 1
+  respawnSeconds: 30
+  pointId: Pickup_Savia_02
 --- !u!61 &1922820603
 BoxCollider2D:
   m_ObjectHideFlags: 0

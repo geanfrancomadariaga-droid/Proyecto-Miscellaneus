@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
@@ -57,6 +58,31 @@ public sealed class GameSessionData
 
         StartingChargesGranted = true;
         return true;
+    }
+
+    // Momento (en Time.time) en que reaparece cada punto de recolección recogido, por su id.
+    // Vive en la partida: los temporizadores siguen corriendo en la Tienda y en Alquimia.
+    private readonly Dictionary<string, float> ingredientRespawns = new Dictionary<string, float>();
+
+    /// <summary>Guarda cuándo reaparece el punto. Un id vacío no se guarda.</summary>
+    public void SetIngredientRespawn(string pointId, float availableAt)
+    {
+        if (!string.IsNullOrEmpty(pointId))
+            ingredientRespawns[pointId] = availableAt;
+    }
+
+    /// <summary>True si el punto está esperando para reaparecer; devuelve cuándo.</summary>
+    public bool TryGetIngredientRespawn(string pointId, out float availableAt)
+    {
+        availableAt = 0f;
+        return !string.IsNullOrEmpty(pointId) && ingredientRespawns.TryGetValue(pointId, out availableAt);
+    }
+
+    /// <summary>Olvida el temporizador del punto (ya ha reaparecido).</summary>
+    public void ClearIngredientRespawn(string pointId)
+    {
+        if (!string.IsNullOrEmpty(pointId))
+            ingredientRespawns.Remove(pointId);
     }
 
     public IngredientInventory Inventory { get; } = new IngredientInventory();
