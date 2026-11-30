@@ -50,8 +50,10 @@ public class RivalChallengeSceneTests : SampleDuelTestFixture
         Assert.That((Vector2)place.transform.position, Is.EqualTo((Vector2)rivals[0].transform.position));
 
         var points = (InteractionPoint[])typeof(InteractionPromptUI).GetField("points", Private).GetValue(prompt);
-        Assert.That(points.Length, Is.EqualTo(3));
-        for (int i = 0; i < points.Length; i++)
+        // Los tres retos van primero; T12 añade la entrada a la Tienda al final.
+        Assert.That(points.Length, Is.EqualTo(4));
+        Assert.That(points[3], Is.InstanceOf<ShopEntrancePoint>());
+        for (int i = 0; i < 3; i++)
         {
             var point = (RivalInteractionPoint)points[i];
             Assert.That(typeof(RivalInteractionPoint).GetField("duel", Private).GetValue(point), Is.EqualTo(i + 1));

@@ -303,17 +303,10 @@ public static class DuelSceneSetupEditor
                 throw new InvalidOperationException("Revisa el rival 1 de la secuencia.");
             var rivalSprite = Require<SpriteRenderer>(first.gameObject);
 
-            // Lugar del duelo: zona compartida en el sitio de los rivales.
-            var place = Root(scene, "Lugar del duelo", false);
-            if (place == null)
-            {
-                place = new GameObject("Lugar del duelo");
-                SceneManager.MoveGameObjectToScene(place, scene);
-                Undo.RegisterCreatedObjectUndo(place, RivalOperation);
-            }
-            Undo.RecordObject(place.transform, RivalOperation);
-            place.transform.SetPositionAndRotation(first.transform.position, Quaternion.identity);
-            place.transform.localScale = Vector3.one;
+            // Lugar del duelo: zona compartida en el sitio de los rivales. La posición del
+            // rival 1 solo se usa al crearlo; después se respeta la que tenga en el Editor.
+            var place = Root(scene, "Lugar del duelo", false) ??
+                CreateWorldRoot(scene, "Lugar del duelo", first.transform.position, RivalOperation);
             var area = Ensure<BoxCollider2D>(place);
             Undo.RecordObject(area, RivalOperation);
             area.isTrigger = true;
@@ -351,11 +344,21 @@ public static class DuelSceneSetupEditor
             var promptUI = Ensure<InteractionPromptUI>(prompt);
             var button = NewButton(prompt, "Botón de interacción", "RETAR AL RIVAL 1/3",
                 .385f, .157f, .615f, .306f);
+            // Los tres retos van primero; se conservan los demás puntos (por ejemplo, la Tienda).
             var list = new SerializedObject(promptUI);
             var entries = list.FindProperty("points");
-            entries.arraySize = points.Length;
+            var others = new List<Object>();
+            for (int i = 0; i < entries.arraySize; i++)
+            {
+                var entry = entries.GetArrayElementAtIndex(i).objectReferenceValue;
+                if (entry != null && Array.IndexOf(points, entry as RivalInteractionPoint) < 0)
+                    others.Add(entry);
+            }
+            entries.arraySize = points.Length + others.Count;
             for (int i = 0; i < points.Length; i++)
                 entries.GetArrayElementAtIndex(i).objectReferenceValue = points[i];
+            for (int i = 0; i < others.Count; i++)
+                entries.GetArrayElementAtIndex(points.Length + i).objectReferenceValue = others[i];
             list.ApplyModifiedProperties();
             Link(promptUI, "button", button);
             Link(promptUI, "label", button.GetComponentInChildren<Text>(true));
@@ -379,20 +382,162 @@ public static class DuelSceneSetupEditor
         }
     }
 
+    private const string ShopOperation = "Integrar entrada a la tienda";
+
+    [MenuItem("Tools/Miscellaneus/Integrar entrada a la tienda")]
+    public static void IntegrateShopEntrance()
+    {
+        var scene = SceneManager.GetActiveScene();
+        if (EditorApplication.isPlayingOrWillChangePlaymode || scene.path != ScenePath ||
+            PrefabStageUtility.GetCurrentPrefabStage() != null)
+        {
+            Debug.LogError("Abre SampleScene como escena activa, fuera de Play y del modo Prefab.");
+            return;
+        }
+        if (TryIntegrateShopEntrance(scene, out string error))
+            Debug.Log("Entrada a la Tienda integrada en el Bosque. Revisa SampleScene y guárdala.");
+        else
+            Debug.LogError($"{ShopOperation}: {error}");
+    }
+
+    /// <summary>Entrada para -executeMethod: abre SampleScene, integra y guarda. Lanza si falla.</summary>
+    public static void IntegrateShopEntranceInBatch()
+    {
+        var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+        if (!TryIntegrateShopEntrance(scene, out string error))
+            throw new InvalidOperationException($"{ShopOperation}: {error}");
+        if (!EditorSceneManager.SaveScene(scene))
+            throw new InvalidOperationException($"{ShopOperation}: no se pudo guardar {ScenePath}.");
+        Debug.Log($"{ShopOperation}: {ScenePath} guardada.");
+    }
+
+    // Idempotente. "Entrada a la tienda" y "Retorno de la tienda" solo reciben su posición al
+    // crearse, para poder moverlos en el Editor. No mueve rivales, ingredientes ni al jugador.
+    private static bool TryIntegrateShopEntrance(Scene scene, out string error)
+    {
+        error = null;
+        Undo.IncrementCurrentGroup();
+        int group = Undo.GetCurrentGroup();
+        Undo.SetCurrentGroupName(ShopOperation);
+        try
+        {
+            var canvas = Root(scene, "Canvas");
+            var sequence = Require<DuelSequenceController>(canvas);
+            var player = Root(scene, "Player");
+            var body = Require<Rigidbody2D>(player);
+            Require<Health>(player);
+            var promptObject = canvas.transform.Find("Interacción contextual");
+            if (promptObject == null)
+                throw new InvalidOperationException("Falta el botón contextual. Ejecuta antes Integrar reto al rival.");
+            var promptUI = Require<InteractionPromptUI>(promptObject.gameObject);
+            var rivals = new SerializedObject(sequence).FindProperty("rivals");
+            var first = rivals.arraySize == 3
+                ? rivals.GetArrayElementAtIndex(0).objectReferenceValue as EnemyVictoryController : null;
+            if (first == null)
+                throw new InvalidOperationException("Revisa los tres rivales de DuelSequenceController.");
+            var rivalSprite = Require<SpriteRenderer>(first.gameObject);
+
+            // Un único SceneNavigator en la escena.
+            var navigator = Ensure<SceneNavigator>(Root(scene, "Navegador", false) ??
+                CreateWorldRoot(scene, "Navegador", Vector3.zero, ShopOperation));
+            int navigators = scene.GetRootGameObjects().Sum(r => r.GetComponentsInChildren<SceneNavigator>(true).Length);
+            if (navigators != 1)
+                throw new InvalidOperationException($"SampleScene debe tener un único SceneNavigator; tiene {navigators}.");
+
+            var entrance = Root(scene, "Entrada a la tienda", false) ??
+                CreateWorldRoot(scene, "Entrada a la tienda", new Vector3(5.5f, 1.5f, 0f), ShopOperation);
+            var area = Ensure<BoxCollider2D>(entrance);
+            Undo.RecordObject(area, ShopOperation);
+            area.isTrigger = true;
+            area.offset = Vector2.zero;
+            area.size = new Vector2(2f, 2f);
+            var zone = Ensure<PlayerProximityZone>(entrance);
+
+            // Puerta: sprite y gris del rival, más alta; sin colores nuevos.
+            var door = WorldNode(entrance, "Marca de la tienda");
+            Undo.RecordObject(door.transform, ShopOperation);
+            door.transform.localScale = new Vector3(.8f, 1.4f, 1f);
+            var doorSprite = Ensure<SpriteRenderer>(door);
+            Undo.RecordObject(doorSprite, ShopOperation);
+            doorSprite.sprite = rivalSprite.sprite;
+            doorSprite.color = rivalSprite.color;
+            doorSprite.sharedMaterial = rivalSprite.sharedMaterial;
+            doorSprite.sortingLayerID = rivalSprite.sortingLayerID;
+            doorSprite.sortingOrder = rivalSprite.sortingOrder;
+
+            // Fuera de la zona (borde izquierdo en x = -1 local): el jugador de 1x1 ocupa -2.5..-1.5.
+            var back = WorldNode(entrance, "Retorno de la tienda", keepPosition: true,
+                initialLocal: new Vector3(-2f, 0f, 0f));
+
+            var point = Ensure<ShopEntrancePoint>(entrance);
+            Link(point, "zone", zone);
+            Link(point, "sequence", sequence);
+            Link(point, "navigator", navigator);
+            Link(point, "returnPoint", back.transform);
+            Link(point, "marker", doorSprite);
+
+            var arrival = Ensure<BosqueEntryPoint>(Root(scene, "Llegada al Bosque", false) ??
+                CreateWorldRoot(scene, "Llegada al Bosque", Vector3.zero, ShopOperation));
+            Link(arrival, "player", body);
+            Ensure<PlayerHealthSessionSync>(player);
+
+            // Se añade al final de la lista del botón contextual, sin quitar los retos.
+            var list = new SerializedObject(promptUI);
+            var entries = list.FindProperty("points");
+            bool listed = false;
+            for (int i = 0; i < entries.arraySize; i++)
+                listed |= entries.GetArrayElementAtIndex(i).objectReferenceValue == point;
+            if (!listed)
+            {
+                entries.arraySize++;
+                entries.GetArrayElementAtIndex(entries.arraySize - 1).objectReferenceValue = point;
+                list.ApplyModifiedProperties();
+            }
+
+            EditorSceneManager.MarkSceneDirty(scene);
+            Undo.CollapseUndoOperations(group);
+            return true;
+        }
+        catch (Exception e)
+        {
+            Undo.FlushUndoRecordObjects();
+            Undo.RevertAllDownToGroup(group);
+            error = e.Message;
+            return false;
+        }
+    }
+
+    // Objeto raíz colocable: su posición solo se fija al crearlo.
+    private static GameObject CreateWorldRoot(Scene scene, string name, Vector3 position, string operation)
+    {
+        var go = new GameObject(name);
+        SceneManager.MoveGameObjectToScene(go, scene);
+        go.transform.SetPositionAndRotation(position, Quaternion.identity);
+        Undo.RegisterCreatedObjectUndo(go, operation);
+        return go;
+    }
+
     // Hijo de mundo (Transform normal, no RectTransform), reutilizado por nombre.
-    private static GameObject WorldNode(GameObject parent, string name)
+    // Sin posición propia se recoloca en el origen de su padre en cada ejecución; un hijo
+    // colocable (keepPosition) solo recibe initialLocal al crearse.
+    private static GameObject WorldNode(GameObject parent, string name,
+        bool keepPosition = false, Vector3 initialLocal = default)
     {
         var existing = parent.transform.Find(name);
         var go = existing != null ? existing.gameObject : null;
-        if (go == null)
+        bool created = go == null;
+        if (created)
         {
             go = new GameObject(name);
             Undo.RegisterCreatedObjectUndo(go, RivalOperation);
             Undo.SetTransformParent(go.transform, parent.transform, false, RivalOperation);
         }
-        Undo.RecordObject(go.transform, RivalOperation);
-        go.transform.localPosition = Vector3.zero;
-        go.transform.localRotation = Quaternion.identity;
+        if (created || !keepPosition)
+        {
+            Undo.RecordObject(go.transform, RivalOperation);
+            go.transform.localPosition = created ? initialLocal : Vector3.zero;
+            go.transform.localRotation = Quaternion.identity;
+        }
         return go;
     }
 
