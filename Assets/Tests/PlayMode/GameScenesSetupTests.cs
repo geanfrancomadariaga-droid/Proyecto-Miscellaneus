@@ -1,0 +1,154 @@
+using System.Collections;
+using System.Linq;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem.UI;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using UnityEngine.UI;
+
+// Comprueba lo que guardo "Crear escenas de juego": Scene List y contenido de cada escena.
+[Category("Integration")]
+public class GameScenesSetupTests
+{
+    private static readonly string[] ExpectedOrder =
+    {
+        "Assets/Scenes/MainMenu.unity",
+        "Assets/Scenes/SampleScene.unity",
+        "Assets/Scenes/Tienda.unity",
+        "Assets/Scenes/Alquimia.unity"
+    };
+
+    private Scene loaded;
+
+    [SetUp]
+    public void SetUp()
+    {
+        GameSession.End();
+    }
+
+    [UnityTearDown]
+    public IEnumerator TearDown()
+    {
+        GameSession.End();
+        if (loaded.IsValid() && loaded.isLoaded)
+            yield return SceneManager.UnloadSceneAsync(loaded);
+    }
+
+    [Test]
+    public void SceneList_HasExpectedOrder_WithMainMenuFirst()
+    {
+        string[] paths = Enumerable.Range(0, SceneManager.sceneCountInBuildSettings)
+            .Select(SceneUtility.GetScenePathByBuildIndex).ToArray();
+        string list = string.Join(", ", paths);
+
+        Assert.That(paths.Length, Is.GreaterThanOrEqualTo(ExpectedOrder.Length), list);
+        for (int i = 0; i < ExpectedOrder.Length; i++)
+            Assert.That(paths[i], Is.EqualTo(ExpectedOrder[i]), $"Indice {i}: {list}");
+        // Durante la ejecucion, el Test Runner puede anadir su escena temporal al final.
+        foreach (string extra in paths.Skip(ExpectedOrder.Length))
+            Assert.That(extra.StartsWith("Assets/Scenes/"), Is.False, $"Escena inesperada en la lista: {list}");
+    }
+
+    [UnityTest]
+    public IEnumerator MainMenu_HasTitleAndPlayButton()
+    {
+        yield return Load("Assets/Scenes/MainMenu.unity");
+        SceneNavigator navigator = AssertSharedSetup();
+
+        Assert.That(Texts().Any(t => t.text == "MISCELLANEUS"), Is.True);
+        NewGameButton play = All<NewGameButton>().Single();
+        Assert.That(Caption(play), Is.EqualTo("JUGAR"));
+        Assert.That(NavigatorOf(play), Is.SameAs(navigator));
+        Assert.That(All<NavigationButton>(), Is.Empty);
+    }
+
+    [UnityTest]
+    public IEnumerator Tienda_HasWitchDialogueAndTwoDestinations()
+    {
+        yield return Load("Assets/Scenes/Tienda.unity");
+        SceneNavigator navigator = AssertSharedSetup();
+
+        Assert.That(Texts().Any(t => t.text == "La bruja te observa en silencio."), Is.True);
+        Assert.That(All<Image>().Any(i => i.name == "Bruja"), Is.True);
+        var buttons = All<NavigationButton>();
+        Assert.That(buttons.Length, Is.EqualTo(2));
+        AssertButton(buttons, GameScene.Alquimia, "IR A LA MESA DE ALQUIMIA", navigator);
+        AssertButton(buttons, GameScene.Bosque, "VOLVER AL BOSQUE", navigator);
+        Assert.That(All<NewGameButton>(), Is.Empty);
+    }
+
+    [UnityTest]
+    public IEnumerator Alquimia_HasTitleAndReturnToTienda()
+    {
+        yield return Load("Assets/Scenes/Alquimia.unity");
+        SceneNavigator navigator = AssertSharedSetup();
+
+        Assert.That(Texts().Any(t => t.text == "MESA DE ALQUIMIA"), Is.True);
+        var buttons = All<NavigationButton>();
+        Assert.That(buttons.Length, Is.EqualTo(1));
+        AssertButton(buttons, GameScene.Tienda, "VOLVER A LA TIENDA", navigator);
+    }
+
+    [UnityTest]
+    public IEnumerator Tienda_WithoutSession_ButtonsOnlyWarn()
+    {
+        // Abrir la Tienda directamente (sin partida): aviso amarillo, sin error ni carga.
+        yield return Load("Assets/Scenes/Tienda.unity");
+        var toAlchemy = All<NavigationButton>().Single(b => b.Destination == GameScene.Alquimia);
+        SceneManager.SetActiveScene(loaded);
+
+        LogAssert.Expect(LogType.Warning, "NavigationButton: no se puede ir a Alquimia (SinPartida). " +
+            "Abre MainMenu y pulsa JUGAR para empezar una partida.");
+        toAlchemy.GetComponent<Button>().onClick.Invoke();
+
+        Assert.That(All<SceneNavigator>().Single().IsLoading, Is.False);
+        LogAssert.NoUnexpectedReceived();
+    }
+
+    private IEnumerator Load(string path)
+    {
+        yield return SceneManager.LoadSceneAsync(path, LoadSceneMode.Additive);
+        loaded = SceneManager.GetSceneByPath(path);
+        Assert.That(loaded.IsValid() && loaded.isLoaded, Is.True, path);
+    }
+
+    // Misma configuracion que SampleScene: se debe ver igual en Android.
+    private SceneNavigator AssertSharedSetup()
+    {
+        var navigators = All<SceneNavigator>();
+        Assert.That(navigators.Length, Is.EqualTo(1), "Un unico SceneNavigator por escena.");
+        var scaler = All<CanvasScaler>().Single();
+        Assert.That(scaler.uiScaleMode, Is.EqualTo(CanvasScaler.ScaleMode.ScaleWithScreenSize));
+        Assert.That(scaler.referenceResolution, Is.EqualTo(new Vector2(960f, 540f)));
+        Assert.That(scaler.matchWidthOrHeight, Is.EqualTo(.5f));
+        Assert.That(All<Canvas>().Single().renderMode, Is.EqualTo(RenderMode.ScreenSpaceOverlay));
+        Assert.That(All<EventSystem>().Length, Is.EqualTo(1));
+        var module = All<InputSystemUIInputModule>().Single();
+        Assert.That(module.actionsAsset, Is.Not.Null);
+        Assert.That(module.point, Is.Not.Null);
+        Assert.That(module.leftClick, Is.Not.Null);
+        Assert.That(All<Camera>().Length, Is.EqualTo(1));
+        return navigators[0];
+    }
+
+    private static void AssertButton(NavigationButton[] buttons, GameScene destination, string caption,
+        SceneNavigator navigator)
+    {
+        var button = buttons.Single(b => b.Destination == destination);
+        Assert.That(Caption(button), Is.EqualTo(caption));
+        Assert.That(NavigatorOf(button), Is.SameAs(navigator));
+    }
+
+    private static string Caption(Component button) => button.GetComponentInChildren<Text>(true).text;
+
+    private static object NavigatorOf(Component button) => button.GetType()
+        .GetField("navigator", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+        .GetValue(button);
+
+    private Text[] Texts() => All<Text>();
+
+    private T[] All<T>() where T : Component => loaded.GetRootGameObjects()
+        .SelectMany(root => root.GetComponentsInChildren<T>(true)).ToArray();
+}
