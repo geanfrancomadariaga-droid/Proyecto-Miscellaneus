@@ -84,7 +84,10 @@ Pure C# classes (no `MonoBehaviour`) contain the testable rules; MonoBehaviours 
 - Phase stored in the session; `DuelActive` is derived (`Combat` or `Paused`). Travel only when phase is `Preparation` and the (current scene, destination) pair is in the table, via one pure function `NavigationRule.Evaluate`. Starting a new game (`TryStartNewGame`) is a separate operation that does not require an existing session.
 - Duels start by pressing an interaction button near the rival, never by entering an area. Player health is preserved across scenes. Return point: a hand-placed `Transform` next to the shop entrance, consumed once.
 - Shop (decided 29/11/2026): not walkable. It is a static visual-novel-style screen: the witch with dialogue giving tips and help, plus the navigation buttons.
-- Defeat (decided 29/11/2026): the whole game restarts from scratch, always through `GameSession.StartNew()`.
+- Witch (decided 29/11/2026, GDD §2.2, §8, §9): hints adapt to progress (no ingredients → asks the player to gather; a rival pending → asks the player to defeat it; explains Savia and the Doble rune). Dialogue can be advanced or skipped.
+- Witch deliveries (decided 29/11/2026): the Vial/Bomba bases at the start and the Doble rune after duel 2 are **narrative only**. She announces them in dialogue, but no rule changes; real progression stays in `DuelProgressionGate`.
+- No economy or currency: "acquiring items" in the shop is resolved as those narrative deliveries.
+- Defeat (decided 29/11/2026): the whole game restarts from scratch, always through `GameSession.StartNew()`. The `Resultado` scene shows two buttons: "Reintentar" calls `GameSession.StartNew()` and goes to the Bosque; "Menú" goes to MainMenu.
 - Delivery date: 3/12/2026.
-- Open decisions (do not invent rules): what "acquiring items" in the shop means, what the witch gives as "help", where the player goes after defeat (Bosque or MainMenu), initial charges, whether challenging requires crafting first.
+- Open decisions (do not invent rules): initial charges, whether challenging a rival requires crafting first.
 - Work in small tasks (max 45 min). Do not start a new task until the developer approves the previous one.
