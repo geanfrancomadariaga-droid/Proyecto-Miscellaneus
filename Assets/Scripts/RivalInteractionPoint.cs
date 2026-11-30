@@ -14,7 +14,7 @@ public sealed class RivalInteractionPoint : InteractionPoint
 
     private DuelSequenceController subscribedSequence;
 
-    public override string Label => "RETAR AL RIVAL";
+    public override string Label => $"RETAR AL RIVAL {duel}/3";
 
     protected override void OnEnable()
     {

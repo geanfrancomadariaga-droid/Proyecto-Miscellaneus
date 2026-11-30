@@ -39,7 +39,7 @@ public class RivalInteractionPointTests : SampleDuelTestFixture
 
         Assert.That(point.CanInteract, Is.True);
         Assert.That(button.gameObject.activeSelf, Is.True);
-        Assert.That(label.text, Is.EqualTo("RETAR AL RIVAL"));
+        Assert.That(label.text, Is.EqualTo("RETAR AL RIVAL 1/3"));
 
         button.onClick.Invoke();
 

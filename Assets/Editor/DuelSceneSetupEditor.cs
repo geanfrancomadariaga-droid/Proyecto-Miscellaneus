@@ -254,6 +254,148 @@ public static class DuelSceneSetupEditor
         return victory;
     }
 
+    private const string RivalOperation = "Integrar reto al rival";
+
+    [MenuItem("Tools/Miscellaneus/Integrar reto al rival")]
+    public static void IntegrateRivalChallenge()
+    {
+        var scene = SceneManager.GetActiveScene();
+        if (EditorApplication.isPlayingOrWillChangePlaymode || scene.path != ScenePath ||
+            PrefabStageUtility.GetCurrentPrefabStage() != null)
+        {
+            Debug.LogError("Abre SampleScene como escena activa, fuera de Play y del modo Prefab.");
+            return;
+        }
+        if (TryIntegrateRivalChallenge(scene, out string error))
+            Debug.Log("Reto al rival integrado en el Bosque. Revisa SampleScene y guárdala.");
+        else
+            Debug.LogError($"{RivalOperation}: {error}");
+    }
+
+    /// <summary>Entrada para -executeMethod: abre SampleScene, integra y guarda. Lanza si falla.</summary>
+    public static void IntegrateRivalChallengeInBatch()
+    {
+        var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+        if (!TryIntegrateRivalChallenge(scene, out string error))
+            throw new InvalidOperationException($"{RivalOperation}: {error}");
+        if (!EditorSceneManager.SaveScene(scene))
+            throw new InvalidOperationException($"{RivalOperation}: no se pudo guardar {ScenePath}.");
+        Debug.Log($"{RivalOperation}: {ScenePath} guardada.");
+    }
+
+    // Idempotente: reutiliza los objetos por nombre y solo escribe sus valores.
+    // Lee al rival 1 (posición y aspecto) sin modificar ningún rival.
+    private static bool TryIntegrateRivalChallenge(Scene scene, out string error)
+    {
+        error = null;
+        Undo.IncrementCurrentGroup();
+        int group = Undo.GetCurrentGroup();
+        Undo.SetCurrentGroupName(RivalOperation);
+        try
+        {
+            var canvas = Root(scene, "Canvas");
+            var sequence = Require<DuelSequenceController>(canvas);
+            var rivals = new SerializedObject(sequence).FindProperty("rivals");
+            if (rivals.arraySize != 3)
+                throw new InvalidOperationException("Revisa los tres rivales de DuelSequenceController.");
+            var first = rivals.GetArrayElementAtIndex(0).objectReferenceValue as EnemyVictoryController;
+            if (first == null || first.gameObject.scene != scene)
+                throw new InvalidOperationException("Revisa el rival 1 de la secuencia.");
+            var rivalSprite = Require<SpriteRenderer>(first.gameObject);
+
+            // Lugar del duelo: zona compartida en el sitio de los rivales.
+            var place = Root(scene, "Lugar del duelo", false);
+            if (place == null)
+            {
+                place = new GameObject("Lugar del duelo");
+                SceneManager.MoveGameObjectToScene(place, scene);
+                Undo.RegisterCreatedObjectUndo(place, RivalOperation);
+            }
+            Undo.RecordObject(place.transform, RivalOperation);
+            place.transform.SetPositionAndRotation(first.transform.position, Quaternion.identity);
+            place.transform.localScale = Vector3.one;
+            var area = Ensure<BoxCollider2D>(place);
+            Undo.RecordObject(area, RivalOperation);
+            area.isTrigger = true;
+            area.offset = Vector2.zero;
+            area.size = new Vector2(2f, 1.2f);
+            var zone = Ensure<PlayerProximityZone>(place);
+
+            var points = new RivalInteractionPoint[3];
+            for (int i = 0; i < points.Length; i++)
+            {
+                points[i] = Ensure<RivalInteractionPoint>(WorldNode(place, $"Reto duelo {i + 1}"));
+                Link(points[i], "zone", zone);
+                Link(points[i], "sequence", sequence);
+                var data = new SerializedObject(points[i]);
+                data.FindProperty("duel").intValue = i + 1;
+                data.ApplyModifiedProperties();
+            }
+
+            // Marca única: mismo sprite, color y escala que el rival, sin colores nuevos.
+            var markerObject = WorldNode(place, "Marca del rival");
+            Undo.RecordObject(markerObject.transform, RivalOperation);
+            markerObject.transform.localScale = first.transform.lossyScale;
+            var markerSprite = Ensure<SpriteRenderer>(markerObject);
+            Undo.RecordObject(markerSprite, RivalOperation);
+            markerSprite.sprite = rivalSprite.sprite;
+            markerSprite.color = rivalSprite.color;
+            markerSprite.sharedMaterial = rivalSprite.sharedMaterial;
+            markerSprite.sortingLayerID = rivalSprite.sortingLayerID;
+            markerSprite.sortingOrder = rivalSprite.sortingOrder;
+            Link(Ensure<RivalMarker>(markerObject), "sequence", sequence);
+
+            // Botón contextual: centro inferior, libre del joystick y del área de puntería.
+            var prompt = Rect(canvas, "Interacción contextual");
+            Layout(prompt, 0, 0, 1, 1);
+            var promptUI = Ensure<InteractionPromptUI>(prompt);
+            var button = NewButton(prompt, "Botón de interacción", "RETAR AL RIVAL 1/3",
+                .385f, .157f, .615f, .306f);
+            var list = new SerializedObject(promptUI);
+            var entries = list.FindProperty("points");
+            entries.arraySize = points.Length;
+            for (int i = 0; i < points.Length; i++)
+                entries.GetArrayElementAtIndex(i).objectReferenceValue = points[i];
+            list.ApplyModifiedProperties();
+            Link(promptUI, "button", button);
+            Link(promptUI, "label", button.GetComponentInChildren<Text>(true));
+            Active(button.gameObject, false);
+            // Justo debajo del modal: el modal y el panel de derrota quedan por encima.
+            var modal = Child(canvas, "Pantalla de partida");
+            int current = prompt.transform.GetSiblingIndex(), modalIndex = modal.transform.GetSiblingIndex();
+            int target = current < modalIndex ? modalIndex - 1 : modalIndex;
+            if (current != target) Undo.SetSiblingIndex(prompt.transform, target, RivalOperation);
+
+            EditorSceneManager.MarkSceneDirty(scene);
+            Undo.CollapseUndoOperations(group);
+            return true;
+        }
+        catch (Exception e)
+        {
+            Undo.FlushUndoRecordObjects();
+            Undo.RevertAllDownToGroup(group);
+            error = e.Message;
+            return false;
+        }
+    }
+
+    // Hijo de mundo (Transform normal, no RectTransform), reutilizado por nombre.
+    private static GameObject WorldNode(GameObject parent, string name)
+    {
+        var existing = parent.transform.Find(name);
+        var go = existing != null ? existing.gameObject : null;
+        if (go == null)
+        {
+            go = new GameObject(name);
+            Undo.RegisterCreatedObjectUndo(go, RivalOperation);
+            Undo.SetTransformParent(go.transform, parent.transform, false, RivalOperation);
+        }
+        Undo.RecordObject(go.transform, RivalOperation);
+        go.transform.localPosition = Vector3.zero;
+        go.transform.localRotation = Quaternion.identity;
+        return go;
+    }
+
     private static void ConfigureUI(GameObject canvas, GameObject player,
         DuelSequenceController sequence, PotionCraftingController crafting)
     {
@@ -372,8 +514,9 @@ public static class DuelSceneSetupEditor
     private static T Require<T>(GameObject go) where T : Component =>
         go.GetComponent<T>() ?? throw new InvalidOperationException($"Falta {typeof(T).Name} en {go.name}.");
 
+    // TryGetComponent evita el "falso null" del Editor, que el operador ?? no detecta.
     private static T Ensure<T>(GameObject go) where T : Component =>
-        go.GetComponent<T>() ?? Undo.AddComponent<T>(go);
+        go.TryGetComponent(out T existing) ? existing : Undo.AddComponent<T>(go);
 
     private static T ReadRef<T>(Object owner, string field) where T : Object =>
         new SerializedObject(owner).FindProperty(field)?.objectReferenceValue as T ??
