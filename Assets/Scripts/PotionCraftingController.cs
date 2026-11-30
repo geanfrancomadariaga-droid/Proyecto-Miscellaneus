@@ -22,13 +22,36 @@ public sealed class PotionCraftingController : MonoBehaviour
     private static readonly PotionFormula FireBomb = new PotionFormula(
         PotionBase.Bomba, PotionEffect.Fuego, PotionModifier.Ninguno);
 
+    // Partida capturada en Awake, como los adaptadores. Solo se usa sin sequence (Alquimia):
+    // con sequence, las reglas y el registro siguen pasando por DuelSequenceController.
+    private GameSessionData session;
+
     /// <summary>Enlazar una sola vez a Button.onClick. Cada llamada solicita una carga.</summary>
     public void CraftFireBomb()
     {
         CraftFormula(FireBomb);
     }
 
+    private void Awake()
+    {
+        // La sesion se lee solo aqui. Si la partida se crea despues, no se detecta.
+        session = GameSession.Current;
+    }
+
     private void OnEnable() => UpdateSelectionText();
+
+    // Con sequence, sus reglas; sin sequence, las de la partida; sin ninguna, todo permitido (como siempre).
+    private bool UsesSessionRules => sequence == null && session != null;
+    private bool HasRules => sequence != null || session != null;
+
+    private bool AllowsCraft(PotionFormula formula)
+    {
+        if (sequence != null) return sequence.AllowsCraft(formula);
+        if (session != null) return session.Phase == DuelPhase.Preparation && session.Progression.Allows(formula);
+        return true;
+    }
+
+    private DuelPhase RulesPhase => sequence != null ? sequence.Phase : session.Phase;
 
     public void NextBase()
     {
@@ -51,6 +74,12 @@ public sealed class PotionCraftingController : MonoBehaviour
     public void ToggleModifier()
     {
         if (sequence != null && !sequence.DoubleUnlocked) return;
+        // En Alquimia ningun DuelFlowUI desactiva el boton: se explica por que no cambia.
+        if (UsesSessionRules && !session.Progression.DoubleUnlocked)
+        {
+            if (resultText != null) resultText.text = "La bruja todavía no ha desbloqueado Doble.";
+            return;
+        }
         selection.TrySetModifier(selection.SelectedModifier == PotionModifier.Ninguno
             ? PotionModifier.Doble : PotionModifier.Ninguno);
         UpdateSelectionText();
@@ -70,7 +99,7 @@ public sealed class PotionCraftingController : MonoBehaviour
     {
         if (selectionText == null) return;
         string blocks = $"{selection.SelectedBase} + {selection.SelectedEffect} + {selection.SelectedModifier}";
-        if (sequence != null && selection.SelectedModifier == PotionModifier.Doble &&
+        if (HasRules && selection.SelectedModifier == PotionModifier.Doble &&
             selection.TryGetFormula(out var formula))
             blocks += $" · Duración ×{PotionEffectDuration.For(formula, 1f):0}";
         selectionText.text = blocks;
@@ -78,25 +107,30 @@ public sealed class PotionCraftingController : MonoBehaviour
 
     private void CraftFormula(PotionFormula formula)
     {
-        if (sequence != null && !sequence.AllowsCraft(formula))
+        if (HasRules && !AllowsCraft(formula))
         {
             if (resultText != null)
-                resultText.text = sequence.Phase == DuelPhase.Preparation
+                resultText.text = RulesPhase == DuelPhase.Preparation
                     ? "La bruja todavía no ha desbloqueado esta fórmula."
                     : "Elabora durante la preparación.";
             return;
         }
         bool crafted = service.TryCraft(formula, inventory, equipment, out PotionCraftingResult result);
         ShowResult(result, formula);
-        if (crafted) Crafted?.Invoke(formula);
+        if (!crafted) return;
+        // En el Bosque, DuelSequenceController escucha Crafted y registra la elaboracion.
+        Crafted?.Invoke(formula);
+        // En Alquimia no hay secuencia: se registra en la partida, solo si sigue siendo la actual.
+        if (UsesSessionRules && session == GameSession.Current)
+            session.Progression.RecordCraft(formula);
     }
 
     // Una reserva solo admite una fórmula. La retirada exige una acción explícita
     // y nunca cuenta como elaboración ni consume ingredientes.
     public void RemoveOneConflictingCharge()
     {
-        if (sequence == null || equipment == null || !selection.TryGetFormula(out var desired) ||
-            !sequence.AllowsCraft(desired)) return;
+        if (!HasRules || equipment == null || !selection.TryGetFormula(out var desired) ||
+            !AllowsCraft(desired)) return;
         var current = equipment.GetActiveFormula(desired.Effect);
         if (current == null || current == desired)
         {
