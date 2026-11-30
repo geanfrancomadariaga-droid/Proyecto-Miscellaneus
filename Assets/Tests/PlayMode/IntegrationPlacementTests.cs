@@ -17,6 +17,8 @@ public class MovedPlacementTestScene : IPrebuildSetup, IPostBuildCleanup
     public static readonly Vector3 MovedReturnLocal = new Vector3(0f, -2f, 0f);
     public static readonly Vector3 MovedLimits = new Vector3(5f, -2f, 0f);
     public static readonly Vector2 ResizedLimits = new Vector2(40f, 30f);
+    // Celda del suelo "repintada a mano" con una roca: el menú del mapa no debe tocarla.
+    public static readonly Vector3Int RepaintedCell = new Vector3Int(3, 3, 0);
     public static string Path => SessionState.GetString(Key, "");
 
     public void Setup()
@@ -35,10 +37,13 @@ public class MovedPlacementTestScene : IPrebuildSetup, IPostBuildCleanup
             var size = new SerializedObject(limits.GetComponent<MapBounds2D>());
             size.FindProperty("size").vector2Value = ResizedLimits;
             size.ApplyModifiedPropertiesWithoutUndo();
+            var ground = Root(sample, "Mapa").transform.Find("Suelo").GetComponent<UnityEngine.Tilemaps.Tilemap>();
+            ground.SetTile(RepaintedCell, AssetDatabase.LoadAssetAtPath<UnityEngine.Tilemaps.Tile>("Assets/Art/Tiles/Roca.asset"));
 
             Assert.That(EditorApplication.ExecuteMenuItem("Tools/Miscellaneus/Integrar reto al rival"), Is.True);
             Assert.That(EditorApplication.ExecuteMenuItem("Tools/Miscellaneus/Integrar entrada a la tienda"), Is.True);
             Assert.That(EditorApplication.ExecuteMenuItem("Tools/Miscellaneus/Integrar cámara que sigue"), Is.True);
+            Assert.That(EditorApplication.ExecuteMenuItem("Tools/Miscellaneus/Integrar mapa del bosque"), Is.True);
             string path = AssetDatabase.GenerateUniqueAssetPath("Assets/Tests/PlayMode/MovedPlacementTest.unity");
             Assert.That(EditorSceneManager.SaveScene(sample, path, true), Is.True);
             SessionState.SetString(Key, path);
@@ -100,6 +105,18 @@ public class IntegrationPlacementTests : SampleDuelTestFixture
         Assert.That(All<MapBounds2D>().Length, Is.EqualTo(1), "Sin duplicados.");
         Assert.That(typeof(CameraFollow2D).GetField("bounds", Private).GetValue(follow), Is.SameAs(limits));
         Assert.That(typeof(CameraFollow2D).GetField("target", Private).GetValue(follow), Is.SameAs(player.transform));
+    }
+
+    [Test]
+    public void RerunningMapIntegration_KeepsHandPaintedTilesAndLimits()
+    {
+        var ground = RootNamed("Mapa").transform.Find("Suelo").GetComponent<UnityEngine.Tilemaps.Tilemap>();
+
+        Assert.That(ground.GetTile(MovedPlacementTestScene.RepaintedCell).name, Is.EqualTo("Roca"),
+            "Un Tilemap con tiles no se vuelve a pintar.");
+        Assert.That(RootNamed("Límites del mapa").GetComponent<MapBounds2D>().Area.size,
+            Is.EqualTo(MovedPlacementTestScene.ResizedLimits), "Los límites solo se ajustan al crear el mapa.");
+        Assert.That(sample.GetRootGameObjects().Count(go => go.name == "Mapa"), Is.EqualTo(1));
     }
 
     [Test]
