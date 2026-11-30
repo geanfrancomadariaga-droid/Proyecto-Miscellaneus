@@ -141,7 +141,7 @@ public class BosqueFieldUICycleTests : SampleDuelTestFixture
         Assert.That(Named<Text>("TargetHealth").text, Is.EqualTo("Duelo 1/3 · Todo listo. Reta al rival."));
         var place = sample.GetRootGameObjects().Single(go => go.name == "Lugar del duelo");
         var body = player.GetComponent<Rigidbody2D>();
-        body.position = place.transform.position;
+        body.position = place.GetComponent<BoxCollider2D>().bounds.center; // Zona de RETAR.
         body.linearVelocity = Vector2.zero;
         body.WakeUp();
         yield return new WaitForFixedUpdate();

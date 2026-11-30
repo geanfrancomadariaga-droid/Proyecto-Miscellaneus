@@ -3,6 +3,7 @@ using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 
 // Escena guardada por "Integrar camara que sigue". No fija la posicion ni el tamano de
@@ -48,34 +49,48 @@ public class CameraFollowSceneTests : SampleDuelTestFixture
 }
 
 // Volver de la Tienda: la partida trae un punto de retorno y el Bosque se carga de nuevo.
+// El punto se lee de la escena ("Retorno de la tienda"): se carga una vez para leerlo y otra con él.
 [Category("Integration")]
 public class CameraFollowReturnTests : SampleDuelTestFixture
 {
-    private static readonly Vector2 ReturnPoint = new Vector2(-4f, 1.5f);
+    private Vector2? returnPoint;
 
     protected override AsyncOperation LoadAdditive(int index)
     {
-        GameSession.StartNew().SetReturnPoint(ReturnPoint);
+        var session = GameSession.StartNew();
+        if (returnPoint.HasValue)
+            session.SetReturnPoint(returnPoint.Value);
         return base.LoadAdditive(index);
     }
 
     [TearDown]
     public void EndSession()
     {
+        returnPoint = null;
         GameSession.End();
     }
 
     [UnityTest]
     public IEnumerator FromShop_CameraAppearsOnReturnPointWithoutSweep()
     {
+        Vector2 start = player.transform.position;
+        Vector2 back = sample.GetRootGameObjects().Single(go => go.name == "Entrada a la tienda")
+            .transform.Find("Retorno de la tienda").position;
+        SceneManager.SetActiveScene(original);
+        yield return SceneManager.UnloadSceneAsync(sample);
+        returnPoint = back;
+        yield return LoadCopy(SceneUtility.GetBuildIndexByScenePath(ScenePath));
         yield return null; // Asegura que ya paso el primer LateUpdate.
 
         var follow = All<CameraFollow2D>().Single();
         // Misma tolerancia que la camara: la interpolacion del cuerpo puede dejar ruido de decimales.
-        Assert.That(Vector2.Distance(player.transform.position, ReturnPoint), Is.LessThan(1e-4f));
-        CameraFollowAssert.On(follow, ReturnPoint);
-        // El jugador empezaba en (0, 0): si hubiera barrido, la camara seguiria cerca del centro.
-        Assert.That(follow.transform.position.x, Is.LessThan(-1f));
+        Assert.That(Vector2.Distance(player.transform.position, back), Is.LessThan(1e-4f));
+        CameraFollowAssert.On(follow, back);
+        // Si hubiera barrido desde el inicio, la camara seguiria cerca de donde empieza el jugador.
+        var view = follow.GetComponent<Camera>();
+        Vector2 fromStart = CameraBoundsCalculator.Clamp(start,
+            ((MapBounds2D)CameraFollowAssert.Field(follow, "bounds")).Area, view.orthographicSize, view.aspect);
+        Assert.That(Vector2.Distance(follow.transform.position, fromStart), Is.GreaterThan(1f));
     }
 }
 

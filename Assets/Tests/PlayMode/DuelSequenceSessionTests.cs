@@ -53,7 +53,7 @@ public class DuelSequenceSessionTests : SampleDuelTestFixture
         Assert.That(sequence.CurrentDuel, Is.EqualTo(2));
         Assert.That(sequence.SapUnlocked, Is.True);
         Assert.That(sequence.DoubleUnlocked, Is.False);
-        Assert.That(SapPickup().gameObject.activeSelf, Is.True);
+        Assert.That(SapPickups().All(p => p.gameObject.activeSelf), Is.True);
         AssertOpponents(0); // Rival 1 (ya vencido) y los demas, desactivados.
         Assert.That(sequence.CanBeginDuel, Is.False, "Hay que elaborar Savia antes del duelo 2.");
 
@@ -150,8 +150,13 @@ public class DuelSequenceSessionTests : SampleDuelTestFixture
         reusingSession = false;
     }
 
-    private IngredientPickup SapPickup() =>
-        All<IngredientPickup>().Single(p => p.Ingredient == PotionEffect.Savia);
+    // Tres puntos de Savia (mapa M2): se comprueban todos.
+    private IngredientPickup[] SapPickups()
+    {
+        var sap = All<IngredientPickup>().Where(p => p.Ingredient == PotionEffect.Savia).ToArray();
+        Assert.That(sap, Is.Not.Empty);
+        return sap;
+    }
 
     [Test]
     public void EveryTransition_IsMirroredInSession()

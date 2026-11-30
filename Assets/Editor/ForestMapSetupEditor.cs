@@ -324,6 +324,140 @@ public static class ForestMapSetupEditor
         foreach (var p in rocks) yield return (new Vector3Int(p.x, p.y, 0), tiles["Roca"]);
     }
 
+    // ---------- Distribución: inicio, tienda, duelo y zonas de ingredientes ----------
+
+    private const string LayoutOperation = "Distribuir el bosque";
+    private static readonly Vector2 PlayerStart = new Vector2(0f, 10f);          // arriba
+    private static readonly Vector2 DuelSpot = new Vector2(0f, -9f);             // abajo
+    private static readonly Vector2 ShopEntrance = new Vector2(-23.5f, 0f);      // borde izquierdo
+    private static readonly Vector2 ShopReturnLocal = new Vector2(2.5f, 0f);     // hacia dentro del mapa
+    private static readonly (PotionEffect effect, Vector2[] points)[] Zones =
+    {
+        (PotionEffect.Fuego, new[] { new Vector2(14.5f, 5.5f), new Vector2(17.5f, 7.5f), new Vector2(19.5f, 4.5f) }),
+        (PotionEffect.Escarcha, new[] { new Vector2(-14.5f, 8.5f), new Vector2(-17.5f, 6.5f), new Vector2(-12.5f, 5.5f) }),
+        (PotionEffect.Savia, new[] { new Vector2(14.5f, -7.5f), new Vector2(17.5f, -9.5f), new Vector2(19.5f, -6.5f) }),
+    };
+
+    [MenuItem("Tools/Miscellaneus/Distribuir el bosque")]
+    public static void DistributeForest()
+    {
+        var scene = SceneManager.GetActiveScene();
+        if (EditorApplication.isPlayingOrWillChangePlaymode || scene.path != ScenePath ||
+            PrefabStageUtility.GetCurrentPrefabStage() != null)
+        {
+            Debug.LogError("Abre SampleScene como escena activa, fuera de Play y del modo Prefab.");
+            return;
+        }
+        if (TryDistribute(scene, out string error))
+            Debug.Log("Bosque distribuido. Revisa SampleScene y guárdala.");
+        else
+            Debug.LogError($"{LayoutOperation}: {error}");
+    }
+
+    /// <summary>Entrada para -executeMethod: abre SampleScene, distribuye y guarda. Lanza si falla.</summary>
+    public static void DistributeForestInBatch()
+    {
+        var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+        if (!TryDistribute(scene, out string error))
+            throw new InvalidOperationException($"{LayoutOperation}: {error}");
+        if (!EditorSceneManager.SaveScene(scene))
+            throw new InvalidOperationException($"{LayoutOperation}: no se pudo guardar {ScenePath}.");
+        Debug.Log($"{LayoutOperation}: {ScenePath} guardada.");
+    }
+
+    // Idempotente. La distribución es un cambio único de diseño: se aplica SOLO en la ejecución
+    // que crea las zonas (cuando aún no existen los puntos _02). Entonces se colocan el jugador,
+    // los rivales, el lugar del duelo, la entrada con su retorno y los puntos _01, y se crean
+    // los puntos _02 y _03. Después no se mueve nada; solo se revisa el cableado.
+    private static bool TryDistribute(Scene scene, out string error)
+    {
+        error = null;
+        Undo.IncrementCurrentGroup();
+        int group = Undo.GetCurrentGroup();
+        Undo.SetCurrentGroupName(LayoutOperation);
+        try
+        {
+            var canvas = Required(scene, "Canvas");
+            if (!canvas.TryGetComponent(out DuelSequenceController sequence))
+                throw new InvalidOperationException("Falta DuelSequenceController en Canvas.");
+            var rivals = new SerializedObject(sequence).FindProperty("rivals");
+            if (rivals.arraySize != 3)
+                throw new InvalidOperationException("Revisa los tres rivales de DuelSequenceController.");
+            var player = Required(scene, "Player");
+            var place = Required(scene, "Lugar del duelo");
+            var entrance = Required(scene, "Entrada a la tienda");
+            var back = entrance.transform.Find("Retorno de la tienda") ??
+                throw new InvalidOperationException("Falta Retorno de la tienda. Ejecuta antes Integrar entrada a la tienda.");
+
+            bool creatingZones = Root(scene, "Pickup_Fuego_02") == null;
+            if (creatingZones)
+            {
+                MoveTo(player.transform, PlayerStart);
+                for (int i = 0; i < rivals.arraySize; i++)
+                {
+                    var rival = rivals.GetArrayElementAtIndex(i).objectReferenceValue as EnemyVictoryController;
+                    if (rival == null) throw new InvalidOperationException($"Revisa el rival {i + 1} de la secuencia.");
+                    MoveTo(rival.transform, DuelSpot);
+                }
+                MoveTo(place.transform, DuelSpot);
+                MoveTo(entrance.transform, ShopEntrance);
+                Undo.RecordObject(back, LayoutOperation);
+                back.localPosition = new Vector3(ShopReturnLocal.x, ShopReturnLocal.y, back.localPosition.z);
+            }
+
+            foreach (var (effect, points) in Zones)
+            {
+                var first = Required(scene, $"Pickup_{effect}_01");
+                if (creatingZones)
+                {
+                    MoveTo(first.transform, points[0]);
+                    for (int n = 2; n <= points.Length; n++)
+                    {
+                        // Copia del punto 01: mismo ingrediente, sprite, trigger y estado (Savia, oculta).
+                        var copy = UnityEngine.Object.Instantiate(first);
+                        copy.name = $"Pickup_{effect}_{n:00}";
+                        SceneManager.MoveGameObjectToScene(copy, scene);
+                        Undo.RegisterCreatedObjectUndo(copy, LayoutOperation);
+                        MoveTo(copy.transform, points[n - 1]);
+                    }
+                }
+            }
+
+            // Todos los puntos de Savia se activan juntos tras el duelo 1.
+            var sap = scene.GetRootGameObjects().Where(go => go.name.StartsWith("Pickup_Savia_"))
+                .OrderBy(go => go.name, StringComparer.Ordinal)
+                .Select(go => go.TryGetComponent(out IngredientPickup p) ? p : null).ToArray();
+            if (sap.Length == 0 || sap.Any(p => p == null))
+                throw new InvalidOperationException("Revisa los puntos de Savia.");
+            var data = new SerializedObject(sequence);
+            var list = data.FindProperty("sapPickups");
+            list.arraySize = sap.Length;
+            for (int i = 0; i < sap.Length; i++)
+                list.GetArrayElementAtIndex(i).objectReferenceValue = sap[i];
+            data.ApplyModifiedProperties();
+
+            EditorSceneManager.MarkSceneDirty(scene);
+            Undo.CollapseUndoOperations(group);
+            return true;
+        }
+        catch (Exception e)
+        {
+            Undo.FlushUndoRecordObjects();
+            Undo.RevertAllDownToGroup(group);
+            error = e.Message;
+            return false;
+        }
+    }
+
+    private static void MoveTo(Transform target, Vector2 position)
+    {
+        Undo.RecordObject(target, LayoutOperation);
+        target.position = new Vector3(position.x, position.y, target.position.z);
+    }
+
+    private static GameObject Required(Scene scene, string name) =>
+        Root(scene, name) ?? throw new InvalidOperationException($"Falta '{name}' en {scene.name}.");
+
     // ---------- Utilidades ----------
 
     private static GameObject Root(Scene scene, string name)

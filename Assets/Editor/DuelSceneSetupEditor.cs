@@ -212,15 +212,22 @@ public static class DuelSceneSetupEditor
             Link(crafting, "sequence", sequence);
             for (int i = 0; i < 3; i++)
             {
+                // Todos los puntos del ingrediente (Pickup_Fuego_01, _02...); Savia empieza oculta.
                 var effect = (PotionEffect)i;
-                var pickup = Require<IngredientPickup>(Root(scene, $"Pickup_{effect}_01"));
-                if (pickup.Ingredient != effect || !Require<Collider2D>(pickup.gameObject).isTrigger)
-                    throw new InvalidOperationException($"Revisa ingrediente y trigger de {pickup.name}.");
-                var data = new SerializedObject(pickup);
-                data.FindProperty("renewable").boolValue = true;
-                data.ApplyModifiedProperties();
-                Active(pickup.gameObject, effect != PotionEffect.Savia);
-                if (effect == PotionEffect.Savia) Link(sequence, "sapPickup", pickup);
+                var pickups = scene.GetRootGameObjects().Where(go => go.name.StartsWith($"Pickup_{effect}_"))
+                    .OrderBy(go => go.name, StringComparer.Ordinal).Select(Require<IngredientPickup>).ToArray();
+                if (pickups.Length == 0)
+                    throw new InvalidOperationException($"Falta Pickup_{effect}_01.");
+                foreach (var pickup in pickups)
+                {
+                    if (pickup.Ingredient != effect || !Require<Collider2D>(pickup.gameObject).isTrigger)
+                        throw new InvalidOperationException($"Revisa ingrediente y trigger de {pickup.name}.");
+                    var data = new SerializedObject(pickup);
+                    data.FindProperty("renewable").boolValue = true;
+                    data.ApplyModifiedProperties();
+                    Active(pickup.gameObject, effect != PotionEffect.Savia);
+                }
+                if (effect == PotionEffect.Savia) LinkAll(sequence, "sapPickups", pickups);
             }
             ConfigureUI(canvas, player, sequence);
             EditorSceneManager.MarkSceneDirty(scene);
@@ -329,7 +336,9 @@ public static class DuelSceneSetupEditor
             var area = Ensure<BoxCollider2D>(place);
             Undo.RecordObject(area, RivalOperation);
             area.isTrigger = true;
-            area.offset = Vector2.zero;
+            // La zona de RETAR queda 2,5 por encima del rival: al empezar el duelo, el jugador
+            // (1 x 1) y el rival (0,6 x 0,6) no se solapan.
+            area.offset = new Vector2(0f, 2.5f);
             area.size = new Vector2(2f, 1.2f);
             var zone = Ensure<PlayerProximityZone>(place);
 
@@ -817,6 +826,17 @@ public static class DuelSceneSetupEditor
         var property = data.FindProperty(field) ??
             throw new InvalidOperationException($"No existe {owner.GetType().Name}.{field}.");
         property.objectReferenceValue = value;
+        data.ApplyModifiedProperties();
+    }
+
+    private static void LinkAll(Object owner, string field, Object[] values)
+    {
+        var data = new SerializedObject(owner);
+        var property = data.FindProperty(field) ??
+            throw new InvalidOperationException($"No existe {owner.GetType().Name}.{field}.");
+        property.arraySize = values.Length;
+        for (int i = 0; i < values.Length; i++)
+            property.GetArrayElementAtIndex(i).objectReferenceValue = values[i];
         data.ApplyModifiedProperties();
     }
 

@@ -148,8 +148,10 @@ public class DuelSequenceControllerTests : SampleDuelTestFixture
         Assert.That(sequence.Phase, Is.EqualTo(DuelPhase.Menu));
         Assert.That(sequence.CurrentDuel, Is.Zero);
         AssertOpponents(0);
-        var sap = All<IngredientPickup>().Single(p => p.Ingredient == PotionEffect.Savia);
-        Assert.That(sap.gameObject.activeSelf, Is.False);
+        // Tres puntos de Savia (mapa M2): todos ocultos hasta ganar el duelo 1.
+        var sap = All<IngredientPickup>().Where(p => p.Ingredient == PotionEffect.Savia).ToArray();
+        Assert.That(sap, Is.Not.Empty);
+        Assert.That(sap.Any(p => p.gameObject.activeSelf), Is.False);
         Assert.That(charges.RemainingCharges, Is.EqualTo(5));
         int crafted = 0;
         crafting.Crafted += formula => crafted++;
@@ -192,7 +194,7 @@ public class DuelSequenceControllerTests : SampleDuelTestFixture
         Assert.That(rewards, Is.EqualTo(1));
         Assert.That(sequence.Phase, Is.EqualTo(DuelPhase.Reward));
         Assert.That(sequence.CurrentDuel, Is.EqualTo(1));
-        Assert.That(sequence.SapUnlocked && sap.gameObject.activeInHierarchy, Is.True);
+        Assert.That(sequence.SapUnlocked && sap.All(p => p.gameObject.activeInHierarchy), Is.True);
         Assert.That(sequence.DoubleUnlocked, Is.False);
         AssertOpponents(0);
         crafting.CraftSelectedFormula();

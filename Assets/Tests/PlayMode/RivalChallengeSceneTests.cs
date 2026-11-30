@@ -46,8 +46,11 @@ public class RivalChallengeSceneTests : SampleDuelTestFixture
         var area = place.GetComponent<BoxCollider2D>();
         Assert.That(area.isTrigger, Is.True);
         Assert.That(area.size, Is.EqualTo(new Vector2(2f, 1.2f)));
-        // El lugar esta donde ya estaban los rivales; ellos no se mueven.
-        Assert.That((Vector2)place.transform.position, Is.EqualTo((Vector2)rivals[0].transform.position));
+        // La zona de RETAR queda por encima del rival: desde cualquier punto de la zona,
+        // el jugador no se solapa con ningún rival al empezar el duelo (se leen de la escena).
+        Assert.That(area.offset, Is.EqualTo(new Vector2(0f, 2.5f)));
+        foreach (var rival in rivals)
+            Assert.That(PlayerInZoneCanTouch(area, rival), Is.False, rival.name);
 
         var points = (InteractionPoint[])typeof(InteractionPromptUI).GetField("points", Private).GetValue(prompt);
         // Los tres retos van primero; T12 añade la entrada a la Tienda al final.
@@ -123,10 +126,21 @@ public class RivalChallengeSceneTests : SampleDuelTestFixture
         Assert.That(marker.Visible, Is.True);
     }
 
+    // El jugador "entra" en cuanto su caja de 1 x 1 toca la zona: puede llegar 1 unidad más allá de ella.
+    private static bool PlayerInZoneCanTouch(BoxCollider2D area, EnemyVictoryController rival)
+    {
+        var reach = new Bounds(area.bounds.center, new Vector3(area.bounds.size.x + 2f, area.bounds.size.y + 2f, 1f));
+        var box = rival.GetComponent<BoxCollider2D>();
+        Vector3 size = Vector3.Scale(box.size, rival.transform.lossyScale);
+        var body = new Bounds(rival.transform.TransformPoint(box.offset), new Vector3(size.x, size.y, 1f));
+        return reach.Intersects(body);
+    }
+
     private IEnumerator MovePlayerToRival()
     {
         var body = player.GetComponent<Rigidbody2D>();
-        body.position = place.transform.position;
+        // Al centro de la zona de RETAR (posición del lugar + desplazamiento de su trigger).
+        body.position = place.GetComponent<BoxCollider2D>().bounds.center;
         body.linearVelocity = Vector2.zero;
         body.WakeUp();
         yield return new WaitForFixedUpdate();

@@ -10,7 +10,8 @@ public sealed class DuelSequenceController : MonoBehaviour
     [SerializeField] private EnemyVictoryController[] rivals;
     [SerializeField] private PlayerDefeatController defeat;
     [SerializeField] private PotionCraftingController crafting;
-    [SerializeField] private IngredientPickup sapPickup;
+    [Tooltip("Puntos de recolección de Savia: se activan juntos al ganar el duelo 1.")]
+    [SerializeField] private IngredientPickup[] sapPickups;
     [Tooltip("El lanzador original vive en Player. Los de los duelos 2 y 3 viven en sus rivales.")]
     [SerializeField] private PotionThrowController firstLauncher;
 
@@ -95,7 +96,7 @@ public sealed class DuelSequenceController : MonoBehaviour
         subscribedDefeat.Defeated += OnDefeat;
         subscribedCrafting.Crafted += OnCrafted;
         firstLauncher.enabled = false;
-        sapPickup.gameObject.SetActive(SapUnlocked);
+        SetSapActive(SapUnlocked);
         foreach (var rival in rivals)
             if (rival != fighting) rival.gameObject.SetActive(false);
         if (defeat.IsDefeated) OnDefeat();
@@ -110,10 +111,10 @@ public sealed class DuelSequenceController : MonoBehaviour
 
     private bool ValidConfiguration()
     {
-        if (defeat == null || crafting == null || sapPickup == null || firstLauncher == null ||
-            !crafting.IsLinkedTo(this) || sapPickup.Ingredient != PotionEffect.Savia)
+        if (defeat == null || crafting == null || firstLauncher == null ||
+            !crafting.IsLinkedTo(this) || !ValidSapPickups())
         {
-            Debug.LogError("DuelSequenceController: comprueba derrota, elaboración vinculada, lanzador inicial y pickup de Savia.", this);
+            Debug.LogError("DuelSequenceController: comprueba derrota, elaboración vinculada, lanzador inicial y puntos de Savia.", this);
             return false;
         }
         if (rivals == null || rivals.Length != 3)
@@ -132,6 +133,23 @@ public sealed class DuelSequenceController : MonoBehaviour
             }
         }
         return true;
+    }
+
+    // Al menos un punto, sin huecos, y todos de Savia.
+    private bool ValidSapPickups()
+    {
+        if (sapPickups == null || sapPickups.Length == 0)
+            return false;
+        foreach (var pickup in sapPickups)
+            if (pickup == null || pickup.Ingredient != PotionEffect.Savia)
+                return false;
+        return true;
+    }
+
+    private void SetSapActive(bool active)
+    {
+        foreach (var pickup in sapPickups)
+            pickup.gameObject.SetActive(active);
     }
 
     private bool Available(DuelPhase phase) => ready && isActiveAndEnabled && Phase == phase;
@@ -173,7 +191,7 @@ public sealed class DuelSequenceController : MonoBehaviour
         RestoreClock();
         RetireOpponent();
         gate.RecordVictory(CurrentDuel);
-        sapPickup.gameObject.SetActive(SapUnlocked);
+        SetSapActive(SapUnlocked);
         SetPhase(CurrentDuel == 3 ? DuelPhase.Completed : DuelPhase.Reward);
     }
 
