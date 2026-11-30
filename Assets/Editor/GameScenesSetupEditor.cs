@@ -1,8 +1,10 @@
 using System;
 using System.Linq;
 using UnityEditor;
+using UnityEditor.Events;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Events;
 using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
@@ -84,14 +86,120 @@ public static class GameScenesSetupEditor
                 .45f, .10f, .93f, .25f);
         });
 
-        BuildScene(GameScene.Alquimia, sample, templateCanvas, templateEvents, templateCamera, (canvas, navigator) =>
-        {
-            NewLabel(canvas, "Título", "MESA DE ALQUIMIA", 40, .10f, .70f, .90f, .90f);
-            NavigationTo(canvas, navigator, "Volver a la tienda", "VOLVER A LA TIENDA", GameScene.Tienda,
-                .30f, .10f, .70f, .25f);
-        });
+        BuildScene(GameScene.Alquimia, sample, templateCanvas, templateEvents, templateCamera,
+            (canvas, navigator) => AlchemyContent(sample, canvas, navigator));
 
         UpdateBuildSettings();
+    }
+
+    private const string AlchemyOperation = "Integrar mesa de alquimia";
+
+    [MenuItem("Tools/Miscellaneus/Integrar mesa de alquimia")]
+    public static void IntegrateAlchemyTable()
+    {
+        if (EditorApplication.isPlayingOrWillChangePlaymode || PrefabStageUtility.GetCurrentPrefabStage() != null)
+        {
+            Debug.LogError("Sal de Play y del modo Prefab antes de integrar la mesa de alquimia.");
+            return;
+        }
+        if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+            return;
+
+        string previous = SceneManager.GetActiveScene().path;
+        try
+        {
+            BuildAlchemyOnly();
+            Debug.Log($"{AlchemyOperation}: Alquimia guardada.");
+        }
+        catch (Exception e)
+        {
+            Debug.LogError($"{AlchemyOperation}: {e.Message}");
+        }
+        finally
+        {
+            if (!string.IsNullOrEmpty(previous))
+                EditorSceneManager.OpenScene(previous, OpenSceneMode.Single);
+        }
+    }
+
+    /// <summary>Entrada para -executeMethod. Lanza si falla para que Unity salga con error.</summary>
+    public static void IntegrateAlchemyTableInBatch()
+    {
+        BuildAlchemyOnly();
+        Debug.Log($"{AlchemyOperation}: {PathOf(GameScene.Alquimia)} guardada.");
+    }
+
+    // Solo abre y guarda Alquimia: no toca MainMenu, Tienda ni la Scene List.
+    // SampleScene se abre solo para leer las plantillas y nunca se guarda.
+    private static void BuildAlchemyOnly()
+    {
+        Scene sample = EditorSceneManager.OpenScene(SamplePath, OpenSceneMode.Single);
+        BuildScene(GameScene.Alquimia, sample, Root(sample, "Canvas"), Root(sample, "EventSystem"),
+            Root(sample, "Main Camera"), (canvas, navigator) => AlchemyContent(sample, canvas, navigator));
+    }
+
+    // Mesa de alquimia: elaboracion, ingredientes y cargas de la partida. No hay jugador: los
+    // adaptadores de "Inventario de la partida" leen y escriben en GameSession, como en el Bosque.
+    private static void AlchemyContent(Scene sample, GameObject canvas, SceneNavigator navigator)
+    {
+        NewLabel(canvas, "Título", "MESA DE ALQUIMIA", 32, .10f, .88f, .90f, .98f);
+
+        var stock = Root(canvas.scene, "Inventario de la partida", create: true);
+        var inventory = Ensure<PlayerIngredientInventory>(stock);
+        var equipment = Ensure<EquippedPotionCharges>(stock);
+        // Mismas cargas iniciales que el jugador del Bosque; solo se entregan una vez por partida.
+        CopySettings(Require<EquippedPotionCharges>(Root(sample, "Player")), equipment);
+
+        var table = Rect(canvas, "Mesa de alquimia");
+        Layout(table, 0, 0, 1, 1);
+        var crafting = Ensure<PotionCraftingController>(table);
+
+        var ingredients = Rect(table, "Ingredientes");
+        Layout(ingredients, .04f, .77f, .96f, .86f);
+        var ingredientsHUD = Ensure<IngredientInventoryHUD>(table);
+        Link(ingredientsHUD, "inventory", inventory);
+        Link(ingredientsHUD, "fireText", NewLabel(ingredients, "TextIngredienteFuego", "Fuego: 0", 20, 0f, 0f, 1f / 3f, 1f));
+        Link(ingredientsHUD, "frostText", NewLabel(ingredients, "TextIngredienteEscarcha", "Escarcha: 0", 20, 1f / 3f, 0f, 2f / 3f, 1f));
+        Link(ingredientsHUD, "sapText", NewLabel(ingredients, "TextIngredienteSavia", "Savia: 0", 20, 2f / 3f, 0f, 1f, 1f));
+
+        var chargesRow = Rect(table, "Cargas");
+        Layout(chargesRow, .04f, .67f, .96f, .76f);
+        var chargesHUD = Ensure<PotionChargesHUD>(table);
+        Link(chargesHUD, "charges", equipment);
+        Link(chargesHUD, "fireText", NewLabel(chargesRow, "TextCargaFuego", "Fuego: 0", 20, 0f, 0f, 1f / 3f, 1f));
+        Link(chargesHUD, "frostText", NewLabel(chargesRow, "TextCargaEscarcha", "Escarcha: 0", 20, 1f / 3f, 0f, 2f / 3f, 1f));
+        Link(chargesHUD, "sapText", NewLabel(chargesRow, "TextCargaSavia", "Savia: 0", 20, 2f / 3f, 0f, 1f, 1f));
+
+        Link(crafting, "inventory", inventory);
+        Link(crafting, "equipment", equipment);
+        Link(crafting, "selectionText",
+            NewLabel(table, "TextFormulaSeleccionada", "Bomba + Fuego + Ninguno", 20, .04f, .56f, .96f, .65f));
+        Link(crafting, "resultText", NewLabel(table, "TextResultadoElaboracion", "", 20, .04f, .20f, .96f, .28f));
+        // Sin secuencia: las reglas y el registro de la preparacion salen de la partida.
+        Link(crafting, "sequence", null);
+
+        Click(NewButton(table, "ButtonCambiarBase", "CAMBIAR BASE", .04f, .43f, .33f, .54f), crafting.NextBase);
+        Click(NewButton(table, "ButtonCambiarEfecto", "CAMBIAR EFECTO", .355f, .43f, .645f, .54f), crafting.NextEffect);
+        Click(NewButton(table, "ButtonCambiarModificador", "CAMBIAR MOD.", .67f, .43f, .96f, .54f),
+            crafting.ToggleModifier);
+        Click(NewButton(table, "ButtonElaborarFormula", "ELABORAR FÓRMULA", .04f, .30f, .48f, .41f),
+            crafting.CraftSelectedFormula);
+        Click(NewButton(table, "Retirar carga", "RETIRAR 1 CARGA\nDEL EFECTO ELEGIDO", .52f, .30f, .96f, .41f),
+            crafting.RemoveOneConflictingCharge);
+
+        NavigationTo(canvas, navigator, "Volver a la tienda", "VOLVER A LA TIENDA", GameScene.Tienda,
+            .30f, .04f, .70f, .17f);
+    }
+
+    // Un unico On Click persistente hacia el metodo: se anade solo si falta y se comprueba siempre.
+    private static void Click(Button button, UnityAction action)
+    {
+        var click = button.onClick;
+        if (click.GetPersistentEventCount() == 0)
+            UnityEventTools.AddPersistentListener(click, action);
+        if (click.GetPersistentEventCount() != 1 || click.GetPersistentTarget(0) != (Object)action.Target ||
+            click.GetPersistentMethodName(0) != action.Method.Name)
+            throw new InvalidOperationException($"Revisa On Click de {button.name}: debe llamar una vez a {action.Method.Name}.");
     }
 
     private static string PathOf(GameScene scene) => $"Assets/Scenes/{GameSceneNames.GetSceneName(scene)}.unity";

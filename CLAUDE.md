@@ -88,6 +88,7 @@ Pure C# classes (no `MonoBehaviour`) contain the testable rules; MonoBehaviours 
 - Witch deliveries (decided 29/11/2026): the Vial/Bomba bases at the start and the Doble rune after duel 2 are **narrative only**. She announces them in dialogue, but no rule changes; real progression stays in `DuelProgressionGate`.
 - No economy or currency: "acquiring items" in the shop is resolved as those narrative deliveries.
 - Defeat (decided 29/11/2026): the whole game restarts from scratch, always through `GameSession.StartNew()`. The `Resultado` scene shows two buttons: "Reintentar" calls `GameSession.StartNew()` and goes to the Bosque; "Menú" goes to MainMenu.
+- Ingredient respawn (decided 30/11/2026): each pickup respawns after 30 s; timers live in the session and keep running while the player is in the Shop or Alchemy (GDD §3.1). To be implemented in the map task.
 - Delivery date: 3/12/2026.
 - Open decisions (do not invent rules): initial charges, whether challenging a rival requires crafting first.
 - Work in small tasks (max 45 min). Do not start a new task until the developer approves the previous one.
