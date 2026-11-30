@@ -9,9 +9,13 @@ public sealed class EquippedPotionCharges : MonoBehaviour
     private static readonly PotionFormula FireBomb =
         new PotionFormula(PotionBase.Bomba, PotionEffect.Fuego);
 
+    // Sin partida son reservas propias; con partida, Awake las sustituye por las de GameSession.
     private ElementPotionSlot fireSlot = new ElementPotionSlot(PotionEffect.Fuego);
-    private readonly ElementPotionSlot frostSlot = new ElementPotionSlot(PotionEffect.Escarcha);
-    private readonly ElementPotionSlot sapSlot = new ElementPotionSlot(PotionEffect.Savia);
+    private ElementPotionSlot frostSlot = new ElementPotionSlot(PotionEffect.Escarcha);
+    private ElementPotionSlot sapSlot = new ElementPotionSlot(PotionEffect.Savia);
+
+    // True si Awake encontro una partida; entonces las reservas pertenecen a la sesion.
+    private bool usesSession;
 
     /// <summary>Cargas compatibles con el lanzador actual de Bomba + Fuego.</summary>
     public int RemainingCharges => fireSlot.ActiveFormula == FireBomb ? fireSlot.Charges : 0;
@@ -24,15 +28,43 @@ public sealed class EquippedPotionCharges : MonoBehaviour
 
     private void Awake()
     {
-        Initialize(initialCharges);
+        // La sesion se lee solo aqui. Si la partida se crea despues de este Awake,
+        // el componente no la detecta y sigue usando sus reservas propias.
+        GameSessionData session = GameSession.Current;
+        if (session == null)
+        {
+            Initialize(initialCharges);
+            return;
+        }
+
+        usesSession = true;
+        fireSlot = session.FireSlot;
+        frostSlot = session.FrostSlot;
+        sapSlot = session.SapSlot;
+
+        // Solo la primera instancia de cada partida entrega las cargas iniciales.
+        if (session.TryClaimStartingCharges() && initialCharges > 0 &&
+            !fireSlot.TryAdd(FireBomb, initialCharges))
+            Debug.LogWarning("EquippedPotionCharges: la reserva de Fuego de la partida tiene otra formula; " +
+                "no se entregaron las cargas iniciales.", this);
+
+        EnsureSelection();
     }
 
     /// <summary>
     /// Reemplaza Fuego por Bomba + Fuego; cero y negativos dejan esa reserva vacia.
     /// No altera Escarcha ni Savia. Es un reinicio explicito, no una elaboracion.
+    /// Con una partida activa no reinicia nada: las cargas pertenecen a GameSession.
     /// </summary>
     public void Initialize(int amount)
     {
+        if (usesSession)
+        {
+            Debug.LogWarning("EquippedPotionCharges: Initialize se ignora con una partida activa; " +
+                "las cargas pertenecen a GameSession.", this);
+            return;
+        }
+
         fireSlot = new ElementPotionSlot(PotionEffect.Fuego);
         if (amount > 0)
             fireSlot.TryAdd(FireBomb, amount);

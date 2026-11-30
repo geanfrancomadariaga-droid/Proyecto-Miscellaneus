@@ -43,6 +43,22 @@ public sealed class GameSessionData
         return point;
     }
 
+    /// <summary>Las cargas iniciales de esta partida ya se entregaron (una sola vez por partida).</summary>
+    public bool StartingChargesGranted { get; private set; }
+
+    /// <summary>
+    /// Devuelve true solo la primera vez en cada partida; despues siempre false.
+    /// Quien recibe true es el unico que debe entregar las cargas iniciales.
+    /// </summary>
+    public bool TryClaimStartingCharges()
+    {
+        if (StartingChargesGranted)
+            return false;
+
+        StartingChargesGranted = true;
+        return true;
+    }
+
     public IngredientInventory Inventory { get; } = new IngredientInventory();
 
     // Una reserva por elemento, organizadas igual que en EquippedPotionCharges.

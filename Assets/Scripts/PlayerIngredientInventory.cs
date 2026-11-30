@@ -15,8 +15,14 @@ public sealed class PlayerIngredientInventory : MonoBehaviour
     {
         // Otra instancia puede consultar desde su Awake antes que este componente.
         // No reemplazar el inventario al activarse conserva lo acumulado previamente.
-        if (inventory == null)
-            inventory = new IngredientInventory();
+        if (inventory != null)
+            return;
+
+        // La sesion se lee una sola vez, en la primera inicializacion. Si la partida
+        // se crea despues, este componente no la detecta y sigue con su inventario.
+        inventory = GameSession.HasSession
+            ? GameSession.Current.Inventory
+            : new IngredientInventory();
     }
 
     /// <summary>Consulta sin consumir; un ingrediente desconocido devuelve cero.</summary>
