@@ -1,5 +1,10 @@
+using System;
+using System.Collections;
+using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
 
 // Con partida: se crea justo antes de cargar SampleScene, para que el Awake
 // del controlador la capture igual que en una carga de escena real.
@@ -7,25 +12,146 @@ using UnityEngine;
 public class DuelSequenceSessionTests : SampleDuelTestFixture
 {
     private GameSessionData session;
+    // True mientras se simula volver al Bosque con la misma partida.
+    private bool reusingSession;
 
     protected override AsyncOperation LoadAdditive(int index)
     {
-        session = GameSession.StartNew();
+        if (!reusingSession)
+            session = GameSession.StartNew();
         return base.LoadAdditive(index);
     }
 
     [TearDown]
     public void EndSession()
     {
+        reusingSession = false;
         GameSession.End();
     }
 
     [Test]
-    public void AfterLoad_SessionReceivesMenu()
+    public void AfterLoad_StartsInSessionPreparation()
     {
-        // Hasta T7 el controlador empieza en Menu y lo copia en la partida.
-        AssertMirrored(DuelPhase.Menu);
+        // Con partida no se pasa por Menu: se empieza en la fase de la partida.
+        AssertMirrored(DuelPhase.Preparation);
+        Assert.That(sequence.CurrentDuel, Is.EqualTo(1));
+        Assert.That(session.CurrentDuel, Is.EqualTo(1));
+        AssertOpponents(0);
     }
+
+    [UnityTest]
+    public IEnumerator AfterFirstVictory_ReloadContinuesAtDuelTwo()
+    {
+        ReachCombat(1);
+        DefeatOpponent();
+        sequence.ContinueToPreparation();
+        Assert.That(session.CurrentDuel, Is.EqualTo(2));
+
+        yield return ReloadWithSameSession();
+
+        AssertMirrored(DuelPhase.Preparation);
+        Assert.That(sequence.CurrentDuel, Is.EqualTo(2));
+        Assert.That(sequence.SapUnlocked, Is.True);
+        Assert.That(sequence.DoubleUnlocked, Is.False);
+        Assert.That(SapPickup().gameObject.activeSelf, Is.True);
+        AssertOpponents(0); // Rival 1 (ya vencido) y los demas, desactivados.
+        Assert.That(sequence.CanBeginDuel, Is.False, "Hay que elaborar Savia antes del duelo 2.");
+
+        crafting.NextEffect();
+        crafting.NextEffect();
+        crafting.CraftSelectedFormula(); // Bomba + Savia
+        sequence.BeginDuel();
+        AssertMirrored(DuelPhase.Combat);
+        AssertOpponents(2);
+        DefeatOpponent();
+
+        AssertMirrored(DuelPhase.Reward);
+        Assert.That(sequence.CurrentDuel, Is.EqualTo(2));
+        Assert.That(sequence.DoubleUnlocked, Is.True);
+    }
+
+    [UnityTest]
+    public IEnumerator AfterSecondVictory_ReloadKeepsDoubleAndPreparedCraft()
+    {
+        ReachCombat(2);
+        DefeatOpponent();
+        sequence.ContinueToPreparation();
+        crafting.NextEffect();
+        crafting.NextEffect();
+        crafting.ToggleModifier();
+        crafting.CraftSelectedFormula(); // Bomba + Escarcha + Doble
+        Assert.That(sequence.CanBeginDuel, Is.True);
+
+        yield return ReloadWithSameSession();
+
+        AssertMirrored(DuelPhase.Preparation);
+        Assert.That(sequence.CurrentDuel, Is.EqualTo(3));
+        Assert.That(sequence.SapUnlocked && sequence.DoubleUnlocked, Is.True);
+        AssertOpponents(0);
+        // Prepared vive en el progreso de la partida: no hay que volver a elaborar.
+        Assert.That(sequence.CanBeginDuel, Is.True);
+
+        sequence.BeginDuel();
+        AssertOpponents(3);
+        DefeatOpponent();
+
+        AssertMirrored(DuelPhase.Completed);
+    }
+
+    [UnityTest]
+    public IEnumerator UnexpectedSessionPhase_WarnsAndStartsInPreparation()
+    {
+        session.Phase = DuelPhase.Reward;
+
+        LogAssert.Expect(LogType.Warning,
+            "DuelSequenceController: la partida trae la fase Reward al cargar; se usa Preparation.");
+        yield return ReloadWithSameSession();
+
+        AssertMirrored(DuelPhase.Preparation);
+    }
+
+    [Test]
+    public void RestartCompletedGame_WithSession_StartsNewGameBeforeReload()
+    {
+        ReachCombat(3);
+        DefeatOpponent();
+        AssertMirrored(DuelPhase.Completed);
+        GameSessionData finished = session;
+        int reloads = 0, requestedIndex = -1;
+        GameSessionData currentAtReload = null;
+        typeof(DuelSequenceController).GetField("reloadScene", Private).SetValue(sequence,
+            (Action<int>)(index =>
+            {
+                reloads++;
+                requestedIndex = index;
+                currentAtReload = GameSession.Current;
+            }));
+
+        sequence.RestartCompletedGame();
+        sequence.RestartCompletedGame(); // La recarga tarda un frame: se ignora.
+
+        Assert.That(reloads, Is.EqualTo(1));
+        Assert.That(requestedIndex, Is.EqualTo(sample.buildIndex));
+        Assert.That(GameSession.Current, Is.Not.Null.And.Not.SameAs(finished));
+        Assert.That(currentAtReload, Is.SameAs(GameSession.Current), "StartNew ocurre antes de recargar.");
+        Assert.That(GameSession.Current.Phase, Is.EqualTo(DuelPhase.Preparation));
+        Assert.That(GameSession.Current.CurrentDuel, Is.EqualTo(1));
+        Assert.That(GameSession.Current.Progression.SapUnlocked, Is.False);
+        Assert.That(finished.Phase, Is.EqualTo(DuelPhase.Completed));
+    }
+
+    // Simula salir del Bosque y volver: se descarga la copia y se carga otra con la misma partida.
+    private IEnumerator ReloadWithSameSession()
+    {
+        SceneManager.SetActiveScene(original);
+        yield return SceneManager.UnloadSceneAsync(sample);
+        reusingSession = true;
+        yield return LoadCopy(SceneUtility.GetBuildIndexByScenePath(ScenePath));
+        reusingSession = false;
+    }
+
+    private IngredientPickup SapPickup() =>
+        All<IngredientPickup>().Single(p => p.Ingredient == PotionEffect.Savia);
 
     [Test]
     public void EveryTransition_IsMirroredInSession()

@@ -14,15 +14,19 @@ public sealed class DuelSequenceController : MonoBehaviour
     [Tooltip("El lanzador original vive en Player. Los de los duelos 2 y 3 viven en sus rivales.")]
     [SerializeField] private PotionThrowController firstLauncher;
 
-    private readonly DuelProgressionGate gate = new DuelProgressionGate();
+    // Sin partida es un progreso propio; con partida, Awake usa el de GameSession.
+    private DuelProgressionGate gate = new DuelProgressionGate();
     private EnemyVictoryController fighting;
     private PlayerDefeatController subscribedDefeat;
     private PotionCraftingController subscribedCrafting;
     private bool ready, notifying, reloadRequested;
     private float previousTimeScale;
     private DuelPhase currentPhase = DuelPhase.Menu;
+    private int currentDuel;
     // Partida capturada en Awake; solo se escribe en ella, nunca en otra.
     private GameSessionData session;
+    // Solo existe para que las pruebas puedan sustituir la recarga sin descargar el Test Runner.
+    private Action<int> reloadScene = buildIndex => SceneManager.LoadScene(buildIndex);
 
     /// <summary>
     /// Fase del duelo. Toda asignacion pasa por este set, que la copia en la partida:
@@ -37,7 +41,20 @@ public sealed class DuelSequenceController : MonoBehaviour
             WritePhaseToSession();
         }
     }
-    public int CurrentDuel { get; private set; }
+
+    /// <summary>
+    /// Duelo actual (en Preparation, el que viene). Toda asignacion pasa por este set:
+    /// este controlador es el UNICO escritor de GameSession.Current.CurrentDuel en el juego.
+    /// </summary>
+    public int CurrentDuel
+    {
+        get => currentDuel;
+        private set
+        {
+            currentDuel = value;
+            WriteDuelToSession();
+        }
+    }
     public bool SapUnlocked => gate.SapUnlocked;
     public bool DoubleUnlocked => gate.DoubleUnlocked;
     public bool CanBeginDuel => Available(DuelPhase.Preparation) && gate.Prepared;
@@ -47,8 +64,19 @@ public sealed class DuelSequenceController : MonoBehaviour
     private void Awake()
     {
         // La sesion se lee solo aqui. Si la partida se crea despues, no se detecta.
-        // Hasta T7 no se lee el estado inicial (fase, duelo, progreso) desde la partida.
         session = GameSession.Current;
+        if (session == null)
+            return;
+
+        // Leer antes de escribir: se asignan los campos, no las propiedades, para no
+        // copiar nada en la partida mientras se lee. OnEnable escribe despues.
+        gate = session.Progression;
+        currentDuel = session.CurrentDuel;
+        // Solo se viaja en Preparation; otra fase no deberia llegar aqui.
+        if (session.Phase != DuelPhase.Preparation)
+            Debug.LogWarning($"DuelSequenceController: la partida trae la fase {session.Phase} " +
+                "al cargar; se usa Preparation.", this);
+        currentPhase = DuelPhase.Preparation;
     }
 
     private void OnEnable()
@@ -60,7 +88,7 @@ public sealed class DuelSequenceController : MonoBehaviour
         }
         ready = true;
         // La fase inicial no pasa por el set: se copia aqui para que la partida refleje
-        // al controlador desde que esta activo (empieza en Menu).
+        // al controlador desde que esta activo (Preparation con partida, Menu sin ella).
         WritePhaseToSession();
         subscribedDefeat = defeat;
         subscribedCrafting = crafting;
@@ -200,8 +228,12 @@ public sealed class DuelSequenceController : MonoBehaviour
             Debug.LogError($"DuelSequenceController: habilita {scene.name} en la Scene List para reiniciar.", this);
             return;
         }
+        // Todo reinicio pasa por StartNew: se crea despues de comprobar la escena,
+        // para que un fallo de carga no reemplace la partida.
+        if (session != null)
+            GameSession.StartNew();
         reloadRequested = true;
-        SceneManager.LoadScene(scene.buildIndex);
+        reloadScene(scene.buildIndex);
     }
 
     private void SetPhase(DuelPhase phase)
@@ -216,6 +248,13 @@ public sealed class DuelSequenceController : MonoBehaviour
         // la partida capturada ya no es la actual y no se escribe nada.
         if (session != null && session == GameSession.Current)
             session.Phase = currentPhase;
+    }
+
+    private void WriteDuelToSession()
+    {
+        // Misma proteccion que la fase: nunca se escribe en una partida distinta.
+        if (session != null && session == GameSession.Current)
+            session.CurrentDuel = currentDuel;
     }
 
     private void Notify()
