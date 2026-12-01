@@ -48,6 +48,8 @@ public class DefeatScreenUITests
     [SetUp]
     public void SetUp()
     {
+        // Estas pruebas son sin partida: la UI captura la partida en Awake.
+        GameSession.End();
         player = new GameObject("DefeatUITestPlayer");
         player.SetActive(false);
         health = player.AddComponent<Health>();
@@ -263,5 +265,106 @@ public class DefeatScreenUITests
         for (int i = 0; i < count; i++)
             Assert.That(ui.ActualAvailability(i), Is.True, $"Indice {i}");
         Assert.That(ui.ActualAvailability(count), Is.False);
+    }
+}
+
+// Con partida: el boton dice CONTINUAR y viaja a Resultado; nunca recarga la escena.
+[Category("Integration")]
+public class DefeatScreenUISessionTests
+{
+    private const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
+    private GameObject player, canvasObject;
+    private Health health;
+    private DefeatScreenUITestDouble ui;
+    private Button button;
+    private Text caption;
+    private SceneNavigatorTestDouble navigator;
+    private GameSessionData session;
+
+    [SetUp]
+    public void SetUp()
+    {
+        // La partida existe antes de activar la UI, como al cargar el Bosque desde MainMenu.
+        session = GameSession.StartNew();
+        player = new GameObject("DefeatUISessionPlayer");
+        player.SetActive(false);
+        health = player.AddComponent<Health>();
+        var defeat = player.AddComponent<PlayerDefeatController>();
+        typeof(PlayerDefeatController).GetField("playerHealth", Private).SetValue(defeat, health);
+        player.SetActive(true);
+        navigator = new GameObject("Navegador de prueba").AddComponent<SceneNavigatorTestDouble>();
+
+        canvasObject = new GameObject("DefeatUISessionCanvas", typeof(Canvas));
+        canvasObject.SetActive(false);
+        var panel = new GameObject("DefeatPanel", typeof(RectTransform));
+        panel.transform.SetParent(canvasObject.transform, false);
+        var buttonObject = new GameObject("RetryButton", typeof(RectTransform), typeof(Button));
+        buttonObject.transform.SetParent(panel.transform, false);
+        button = buttonObject.GetComponent<Button>();
+        var captionObject = new GameObject("Text", typeof(RectTransform), typeof(Text));
+        captionObject.transform.SetParent(buttonObject.transform, false);
+        caption = captionObject.GetComponent<Text>();
+        caption.text = "REINTENTAR PARTIDA";
+        ui = canvasObject.AddComponent<DefeatScreenUITestDouble>();
+        Set("defeatController", defeat);
+        Set("defeatPanel", panel);
+        Set("retryButton", button);
+        Set("navigator", navigator);
+        ui.Available = true;
+        canvasObject.SetActive(true);
+    }
+
+    [TearDown]
+    public void TearDown()
+    {
+        Object.DestroyImmediate(canvasObject);
+        Object.DestroyImmediate(player);
+        Object.DestroyImmediate(navigator.gameObject);
+        GameSession.End();
+    }
+
+    private void Set(string field, object value) =>
+        typeof(DefeatScreenUI).GetField(field, Private).SetValue(ui, value);
+
+    // DuelSequenceController escribe Defeated en la partida al perder; aqui se simula.
+    private void Lose()
+    {
+        session.Phase = DuelPhase.Defeated;
+        health.TakeDamage(health.MaxHealth);
+    }
+
+    [Test]
+    public void Defeat_ShowsContinueCaption()
+    {
+        Lose();
+
+        Assert.That(caption.text, Is.EqualTo("CONTINUAR"));
+    }
+
+    [Test]
+    public void Continue_GoesToResultadoOnce_WithoutReloading()
+    {
+        Lose();
+
+        button.onClick.Invoke();
+        button.onClick.Invoke(); // La carga tarda un frame: se ignora.
+
+        Assert.That(navigator.Loads, Is.EqualTo(1));
+        Assert.That(navigator.LastLoaded, Is.EqualTo("Resultado"));
+        Assert.That(ui.Checks, Is.Zero);
+        Assert.That(ui.Requests, Is.Zero);
+        Assert.That(GameSession.Current, Is.SameAs(session), "Continuar no reinicia la partida.");
+    }
+
+    [Test]
+    public void Continue_WithoutNavigator_LogsErrorAndDoesNotReload()
+    {
+        Set("navigator", null);
+        Lose();
+
+        LogAssert.Expect(LogType.Error, "DefeatScreenUI: asigna Navigator en el Inspector para ir a Resultado.");
+        button.onClick.Invoke();
+
+        Assert.That(ui.Requests, Is.Zero);
     }
 }

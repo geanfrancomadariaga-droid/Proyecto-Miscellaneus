@@ -13,7 +13,17 @@ public sealed class DuelFlowUI : MonoBehaviour
     [Tooltip("Boton II de la cabecera: solo se ve durante el combate.")]
     [SerializeField] private Button pauseButton;
     [SerializeField] private Button modalAction;
+    [Tooltip("Solo se usa con partida: al completar el juego, CONTINUAR lleva a Resultado.")]
+    [SerializeField] private SceneNavigator navigator;
     private Health observed;
+    // Partida capturada en Awake, igual que DuelSequenceController.
+    private GameSessionData session;
+
+    private void Awake()
+    {
+        // La sesion se lee solo aqui. Si la partida se crea despues, no se detecta.
+        session = GameSession.Current;
+    }
 
     private void OnEnable()
     {
@@ -44,8 +54,27 @@ public sealed class DuelFlowUI : MonoBehaviour
             case DuelPhase.Menu: sequence.BeginGame(); break;
             case DuelPhase.Reward: sequence.ContinueToPreparation(); break;
             case DuelPhase.Paused: sequence.Resume(); break;
-            case DuelPhase.Completed: sequence.RestartCompletedGame(); break;
+            case DuelPhase.Completed:
+                // Con partida se continua hacia Resultado; sin ella se reinicia como siempre.
+                if (session != null) GoToResult();
+                else sequence.RestartCompletedGame();
+                break;
         }
+    }
+
+    private void GoToResult()
+    {
+        if (navigator == null)
+        {
+            Debug.LogError("DuelFlowUI: asigna Navigator en el Inspector para ir a Resultado.", this);
+            return;
+        }
+
+        NavigationResult result = navigator.TryGo(GameScene.Resultado);
+        // CargaEnCurso es solo un doble clic; EscenaNoDisponible ya lo informa SceneNavigator.
+        if (!result.Allowed && result.Rejection != NavigationRejection.CargaEnCurso &&
+            result.Rejection != NavigationRejection.EscenaNoDisponible)
+            Debug.LogWarning($"DuelFlowUI: no se puede ir a Resultado ({result.Rejection}).", this);
     }
 
     private void Refresh()
@@ -95,7 +124,8 @@ public sealed class DuelFlowUI : MonoBehaviour
                 SetModal($"Duelo {sequence.CurrentDuel}/3 en pausa", "REANUDAR");
                 break;
             case DuelPhase.Completed:
-                SetModal("JUEGO COMPLETADO\nHas ganado los tres duelos.", "NUEVA PARTIDA");
+                SetModal("JUEGO COMPLETADO\nHas ganado los tres duelos.",
+                    session != null ? "CONTINUAR" : "NUEVA PARTIDA");
                 break;
         }
     }

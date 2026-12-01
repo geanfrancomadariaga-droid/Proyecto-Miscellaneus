@@ -11,7 +11,7 @@ using UnityEngine.UI;
 using Object = UnityEngine.Object;
 
 /// <summary>
-/// Crea o actualiza MainMenu, Tienda y Alquimia y la lista de escenas. Es idempotente:
+/// Crea o actualiza MainMenu, Tienda, Alquimia y Resultado y la lista de escenas. Es idempotente:
 /// reutiliza los objetos por nombre y solo escribe sus valores. SampleScene se abre
 /// solo para copiar la configuracion de Canvas y EventSystem; nunca se guarda.
 /// </summary>
@@ -37,7 +37,7 @@ public static class GameScenesSetupEditor
         try
         {
             Build();
-            Debug.Log($"{Operation}: MainMenu, Tienda y Alquimia listas y en la Scene List.");
+            Debug.Log($"{Operation}: MainMenu, Tienda, Alquimia y Resultado listas y en la Scene List.");
         }
         catch (Exception e)
         {
@@ -89,7 +89,69 @@ public static class GameScenesSetupEditor
         BuildScene(GameScene.Alquimia, sample, templateCanvas, templateEvents, templateCamera,
             (canvas, navigator) => AlchemyContent(sample, canvas, navigator));
 
+        BuildScene(GameScene.Resultado, sample, templateCanvas, templateEvents, templateCamera, ResultContent);
+
         UpdateBuildSettings();
+    }
+
+    private const string ResultOperation = "Crear escena Resultado";
+
+    [MenuItem("Tools/Miscellaneus/Crear escena Resultado")]
+    public static void CreateResultScene()
+    {
+        if (EditorApplication.isPlayingOrWillChangePlaymode || PrefabStageUtility.GetCurrentPrefabStage() != null)
+        {
+            Debug.LogError("Sal de Play y del modo Prefab antes de crear la escena Resultado.");
+            return;
+        }
+        if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+            return;
+
+        string previous = SceneManager.GetActiveScene().path;
+        try
+        {
+            BuildResultOnly();
+            Debug.Log($"{ResultOperation}: Resultado lista y en la Scene List.");
+        }
+        catch (Exception e)
+        {
+            Debug.LogError($"{ResultOperation}: {e.Message}");
+        }
+        finally
+        {
+            if (!string.IsNullOrEmpty(previous))
+                EditorSceneManager.OpenScene(previous, OpenSceneMode.Single);
+        }
+    }
+
+    /// <summary>Entrada para -executeMethod. Lanza si falla para que Unity salga con error.</summary>
+    public static void CreateResultSceneInBatch()
+    {
+        BuildResultOnly();
+        Debug.Log($"{ResultOperation}: {PathOf(GameScene.Resultado)} y Scene List guardadas.");
+    }
+
+    // Solo abre y guarda Resultado y la Scene List: no toca MainMenu, Tienda ni Alquimia.
+    // SampleScene se abre solo para leer las plantillas y nunca se guarda.
+    private static void BuildResultOnly()
+    {
+        Scene sample = EditorSceneManager.OpenScene(SamplePath, OpenSceneMode.Single);
+        BuildScene(GameScene.Resultado, sample, Root(sample, "Canvas"), Root(sample, "EventSystem"),
+            Root(sample, "Main Camera"), ResultContent);
+        UpdateBuildSettings();
+    }
+
+    // Pantalla final: ResultScreenUI escribe DERROTA o VICTORIA al cargar, segun la partida.
+    private static void ResultContent(GameObject canvas, SceneNavigator navigator)
+    {
+        var screen = Ensure<ResultScreenUI>(canvas);
+        Link(screen, "titleText", NewLabel(canvas, "Título", "RESULTADO", 48, .10f, .60f, .90f, .85f));
+        Link(screen, "detailText", NewLabel(canvas, "Detalle", "", 24, .10f, .45f, .90f, .60f));
+
+        // REINTENTAR empieza una partida nueva (GameSession.StartNew) y carga el Bosque.
+        var retry = NewButton(canvas, "Reintentar", "REINTENTAR", .20f, .15f, .48f, .30f);
+        Link(Ensure<NewGameButton>(retry.gameObject), "navigator", navigator);
+        NavigationTo(canvas, navigator, "Menú", "MENÚ", GameScene.MainMenu, .52f, .15f, .80f, .30f);
     }
 
     private const string AlchemyOperation = "Integrar mesa de alquimia";
@@ -262,7 +324,8 @@ public static class GameScenesSetupEditor
     {
         string[] desired =
         {
-            PathOf(GameScene.MainMenu), SamplePath, PathOf(GameScene.Tienda), PathOf(GameScene.Alquimia)
+            PathOf(GameScene.MainMenu), SamplePath, PathOf(GameScene.Tienda), PathOf(GameScene.Alquimia),
+            PathOf(GameScene.Resultado)
         };
         var current = EditorBuildSettings.scenes;
         bool same = current.Length == desired.Length && current.All(s => s.enabled) &&

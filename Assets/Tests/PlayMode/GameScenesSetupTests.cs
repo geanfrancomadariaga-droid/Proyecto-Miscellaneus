@@ -17,7 +17,8 @@ public class GameScenesSetupTests
         "Assets/Scenes/MainMenu.unity",
         "Assets/Scenes/SampleScene.unity",
         "Assets/Scenes/Tienda.unity",
-        "Assets/Scenes/Alquimia.unity"
+        "Assets/Scenes/Alquimia.unity",
+        "Assets/Scenes/Resultado.unity"
     };
 
     private Scene loaded;
@@ -90,6 +91,52 @@ public class GameScenesSetupTests
         Assert.That(buttons.Length, Is.EqualTo(1));
         AssertButton(buttons, GameScene.Tienda, "VOLVER A LA TIENDA", navigator);
     }
+
+    [UnityTest]
+    public IEnumerator Resultado_WithDefeatedSession_ShowsDefeatAndBothButtons()
+    {
+        GameSessionData session = GameSession.StartNew();
+        session.CurrentDuel = 2;
+        session.Phase = DuelPhase.Defeated;
+
+        yield return Load("Assets/Scenes/Resultado.unity");
+        SceneNavigator navigator = AssertSharedSetup();
+
+        var screen = All<ResultScreenUI>().Single();
+        Assert.That(screen.isActiveAndEnabled, Is.True);
+        Assert.That(TextNamed("Título").text, Is.EqualTo("DERROTA"));
+        Assert.That(TextNamed("Detalle").text, Is.EqualTo("Has caído en el duelo 2."));
+        NewGameButton retry = All<NewGameButton>().Single();
+        Assert.That(Caption(retry), Is.EqualTo("REINTENTAR"));
+        Assert.That(NavigatorOf(retry), Is.SameAs(navigator));
+        var buttons = All<NavigationButton>();
+        Assert.That(buttons.Length, Is.EqualTo(1));
+        AssertButton(buttons, GameScene.MainMenu, "MENÚ", navigator);
+    }
+
+    [UnityTest]
+    public IEnumerator Resultado_WithCompletedSession_ShowsVictory()
+    {
+        GameSession.StartNew().Phase = DuelPhase.Completed;
+
+        yield return Load("Assets/Scenes/Resultado.unity");
+
+        Assert.That(TextNamed("Título").text, Is.EqualTo("VICTORIA"));
+        Assert.That(TextNamed("Detalle").text, Is.EqualTo("Has ganado los tres duelos."));
+    }
+
+    [UnityTest]
+    public IEnumerator Resultado_WithoutSession_WarnsAndShowsNeutralText()
+    {
+        LogAssert.Expect(LogType.Warning,
+            "ResultScreenUI: no hay una partida terminada; se muestra un resultado neutro.");
+        yield return Load("Assets/Scenes/Resultado.unity");
+
+        Assert.That(TextNamed("Título").text, Is.EqualTo("RESULTADO"));
+        Assert.That(TextNamed("Detalle").text, Is.EqualTo("No hay una partida terminada."));
+    }
+
+    private Text TextNamed(string name) => Texts().Single(t => t.name == name);
 
     [UnityTest]
     public IEnumerator Tienda_WithoutSession_ButtonsOnlyWarn()

@@ -42,7 +42,9 @@ public readonly struct NavigationResult
 public static class NavigationRule
 {
     /// <summary>
-    /// Permite viajar solo con partida, en Preparation y por una ruta de la tabla.
+    /// Permite viajar solo con partida, en la fase que pide la ruta y por una ruta de la tabla.
+    /// Las rutas normales exigen Preparation; las de final de partida (Bosque -> Resultado
+    /// y Resultado -> MainMenu) exigen Defeated o Completed.
     /// Las comprobaciones siguen ese orden; el motivo devuelto es el primero que falla.
     /// </summary>
     public static NavigationResult Evaluate(GameScene origin, GameScene destination,
@@ -50,17 +52,25 @@ public static class NavigationRule
     {
         if (!hasSession)
             return NavigationResult.Reject(NavigationRejection.SinPartida);
-        if (phase != DuelPhase.Preparation)
+
+        bool endRoute = IsEndRoute(origin, destination);
+        bool phaseAllowed = endRoute
+            ? phase == DuelPhase.Defeated || phase == DuelPhase.Completed
+            : phase == DuelPhase.Preparation;
+        if (!phaseAllowed)
             return NavigationResult.Reject(NavigationRejection.FaseNoPermitida);
-        if (!IsRoute(origin, destination))
+        if (!endRoute && !IsRoute(origin, destination))
             return NavigationResult.Reject(NavigationRejection.RutaNoPermitida);
         return NavigationResult.Allow();
     }
 
-    /// <summary>Iniciar una partida nueva solo se permite desde MainMenu; no exige sesion.</summary>
+    /// <summary>
+    /// Iniciar una partida nueva solo se permite desde MainMenu (JUGAR) y desde
+    /// Resultado (REINTENTAR); no exige sesion.
+    /// </summary>
     public static NavigationResult EvaluateStart(GameScene origin)
     {
-        return origin == GameScene.MainMenu
+        return origin == GameScene.MainMenu || origin == GameScene.Resultado
             ? NavigationResult.Allow()
             : NavigationResult.Reject(NavigationRejection.OrigenNoPermitido);
     }
@@ -75,5 +85,12 @@ public static class NavigationRule
             case GameScene.Alquimia: return destination == GameScene.Tienda;
             default: return false;
         }
+    }
+
+    // Rutas de final de partida: del Bosque a Resultado y de Resultado al menu.
+    private static bool IsEndRoute(GameScene origin, GameScene destination)
+    {
+        return (origin == GameScene.Bosque && destination == GameScene.Resultado) ||
+            (origin == GameScene.Resultado && destination == GameScene.MainMenu);
     }
 }

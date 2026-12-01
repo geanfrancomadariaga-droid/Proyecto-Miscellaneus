@@ -509,6 +509,10 @@ public static class DuelSceneSetupEditor
             Link(arrival, "player", body);
             Ensure<PlayerHealthSessionSync>(player);
 
+            // Con partida, CONTINUAR (derrota y juego completado) viaja a Resultado con este navegador.
+            Link(Require<DuelFlowUI>(canvas), "navigator", navigator);
+            Link(Require<DefeatScreenUI>(Child(canvas, "DefeatScreenController")), "navigator", navigator);
+
             // Se añade al final de la lista del botón contextual, sin quitar los retos.
             var list = new SerializedObject(promptUI);
             var entries = list.FindProperty("points");

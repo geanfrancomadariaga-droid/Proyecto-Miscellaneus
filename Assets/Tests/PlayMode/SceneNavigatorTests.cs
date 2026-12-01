@@ -209,9 +209,78 @@ public class SceneNavigatorTests
         Assert.That(GameSession.Current.Phase, Is.EqualTo(DuelPhase.Preparation));
     }
 
+    [TestCase(DuelPhase.Defeated)]
+    [TestCase(DuelPhase.Completed)]
+    public void TryStartNewGame_FromResultado_StartsFreshGameAndLoadsBosque(DuelPhase finishedPhase)
+    {
+        // Partida terminada con progreso, ingredientes, cargas y vida guardada.
+        GameSessionData previous = GameSession.StartNew();
+        previous.CurrentDuel = 3;
+        previous.Progression.RecordVictory(1);
+        previous.Progression.RecordVictory(2);
+        Assert.That(previous.Inventory.TryAdd(PotionEffect.Fuego, 2), Is.True);
+        previous.PlayerHealth = 0;
+        previous.Phase = finishedPhase;
+        navigator.ActiveSceneName = "Resultado";
+
+        NavigationResult result = navigator.TryStartNewGame();
+
+        Assert.That(result.Allowed, Is.True);
+        Assert.That(navigator.Loads, Is.EqualTo(1));
+        Assert.That(navigator.LastLoaded, Is.EqualTo(GameSceneNames.BosqueSceneName));
+        GameSessionData fresh = GameSession.Current;
+        Assert.That(fresh, Is.Not.Null.And.Not.SameAs(previous));
+        Assert.That(fresh.Phase, Is.EqualTo(DuelPhase.Preparation));
+        Assert.That(fresh.CurrentDuel, Is.EqualTo(1));
+        Assert.That(fresh.Progression.SapUnlocked || fresh.Progression.DoubleUnlocked, Is.False);
+        foreach (PotionEffect effect in Enum.GetValues(typeof(PotionEffect)))
+            Assert.That(fresh.Inventory.GetQuantity(effect), Is.Zero, effect.ToString());
+        // Sin vida guardada: al cargar el Bosque el jugador empieza con la vida maxima.
+        Assert.That(fresh.PlayerHealth, Is.Null);
+        Assert.That(fresh.StartingChargesGranted, Is.False);
+    }
+
+    [TestCase(DuelPhase.Defeated)]
+    [TestCase(DuelPhase.Completed)]
+    public void TryGo_BosqueToResultado_WhenGameIsFinished(DuelPhase phase)
+    {
+        GameSession.StartNew().Phase = phase;
+
+        NavigationResult result = navigator.TryGo(GameScene.Resultado);
+
+        Assert.That(result.Allowed, Is.True);
+        Assert.That(navigator.LastLoaded, Is.EqualTo("Resultado"));
+    }
+
+    [Test]
+    public void TryGo_BosqueToResultado_InPreparation_IsRejected()
+    {
+        GameSession.StartNew();
+
+        NavigationResult result = navigator.TryGo(GameScene.Resultado);
+
+        Assert.That(result.Rejection, Is.EqualTo(NavigationRejection.FaseNoPermitida));
+        Assert.That(navigator.Loads, Is.EqualTo(0));
+    }
+
+    [Test]
+    public void TryGo_ResultadoToMainMenu_KeepsSession()
+    {
+        GameSessionData finished = GameSession.StartNew();
+        finished.Phase = DuelPhase.Defeated;
+        navigator.ActiveSceneName = "Resultado";
+
+        NavigationResult result = navigator.TryGo(GameScene.MainMenu);
+
+        Assert.That(result.Allowed, Is.True);
+        Assert.That(navigator.LastLoaded, Is.EqualTo("MainMenu"));
+        // MENU no termina la partida: JUGAR la reemplaza con StartNew.
+        Assert.That(GameSession.Current, Is.SameAs(finished));
+    }
+
     [TestCase(GameScene.Bosque)]
     [TestCase(GameScene.Tienda)]
-    [TestCase(GameScene.Resultado)]
+    [TestCase(GameScene.Alquimia)]
     public void TryStartNewGame_OutsideMainMenu_IsRejectedWithoutSession(GameScene origin)
     {
         navigator.ActiveSceneName = GameSceneNames.GetSceneName(origin);

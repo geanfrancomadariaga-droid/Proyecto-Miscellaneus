@@ -2979,6 +2979,7 @@ MonoBehaviour:
   modalText: {fileID: 1789803681}
   pauseButton: {fileID: 1605573670}
   modalAction: {fileID: 1076335267}
+  navigator: {fileID: 1413235450}
 --- !u!1 &609183242
 GameObject:
   m_ObjectHideFlags: 0
@@ -27707,6 +27708,7 @@ MonoBehaviour:
   defeatController: {fileID: 2138918606}
   defeatPanel: {fileID: 1138959827}
   retryButton: {fileID: 1670501405}
+  navigator: {fileID: 1413235450}
 --- !u!1 &1892643261
 GameObject:
   m_ObjectHideFlags: 0

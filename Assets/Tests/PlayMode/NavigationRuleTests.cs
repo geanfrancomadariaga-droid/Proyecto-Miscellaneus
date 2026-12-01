@@ -15,6 +15,17 @@ public class NavigationRuleTests
             (GameScene.Tienda, GameScene.Bosque)
         };
 
+    // Rutas de final de partida: solo con la partida en Defeated o Completed.
+    private static readonly HashSet<(GameScene, GameScene)> ExpectedEndRoutes =
+        new HashSet<(GameScene, GameScene)>
+        {
+            (GameScene.Bosque, GameScene.Resultado),
+            (GameScene.Resultado, GameScene.MainMenu)
+        };
+
+    private static bool IsFinished(DuelPhase phase) =>
+        phase == DuelPhase.Defeated || phase == DuelPhase.Completed;
+
     private static GameScene[] AllScenes => (GameScene[])Enum.GetValues(typeof(GameScene));
     private static DuelPhase[] AllPhases => (DuelPhase[])Enum.GetValues(typeof(DuelPhase));
 
@@ -27,10 +38,12 @@ public class NavigationRuleTests
         foreach (GameScene origin in AllScenes)
         foreach (GameScene destination in AllScenes)
         {
+            bool endRoute = ExpectedEndRoutes.Contains((origin, destination));
+            bool phaseAllowed = endRoute ? IsFinished(phase) : phase == DuelPhase.Preparation;
             NavigationRejection expected =
                 !hasSession ? NavigationRejection.SinPartida :
-                phase != DuelPhase.Preparation ? NavigationRejection.FaseNoPermitida :
-                !ExpectedRoutes.Contains((origin, destination)) ? NavigationRejection.RutaNoPermitida :
+                !phaseAllowed ? NavigationRejection.FaseNoPermitida :
+                !endRoute && !ExpectedRoutes.Contains((origin, destination)) ? NavigationRejection.RutaNoPermitida :
                 NavigationRejection.Ninguno;
 
             NavigationResult result = NavigationRule.Evaluate(origin, destination, hasSession, phase);
@@ -42,8 +55,27 @@ public class NavigationRuleTests
                 allowedCount++;
         }
 
-        // Solo las cuatro rutas, con partida y en Preparation.
-        Assert.That(allowedCount, Is.EqualTo(4));
+        // Cuatro rutas en Preparation y dos rutas de final en Defeated y en Completed.
+        Assert.That(allowedCount, Is.EqualTo(8));
+    }
+
+    [TestCase(GameScene.Bosque, GameScene.Resultado)]
+    [TestCase(GameScene.Resultado, GameScene.MainMenu)]
+    public void Evaluate_EndRoute_OnlyInDefeatedOrCompleted(GameScene origin, GameScene destination)
+    {
+        foreach (DuelPhase phase in AllPhases)
+        {
+            NavigationResult result = NavigationRule.Evaluate(origin, destination, true, phase);
+            bool expected = phase == DuelPhase.Defeated || phase == DuelPhase.Completed;
+
+            Assert.That(result.Allowed, Is.EqualTo(expected), phase.ToString());
+            Assert.That(result.Rejection, Is.EqualTo(expected
+                ? NavigationRejection.Ninguno : NavigationRejection.FaseNoPermitida), phase.ToString());
+        }
+
+        // Sin partida tampoco: el primer motivo sigue siendo SinPartida.
+        Assert.That(NavigationRule.Evaluate(origin, destination, false, DuelPhase.Defeated).Rejection,
+            Is.EqualTo(NavigationRejection.SinPartida));
     }
 
     [TestCase(GameScene.Bosque, GameScene.Alquimia)]
@@ -51,7 +83,6 @@ public class NavigationRuleTests
     [TestCase(GameScene.MainMenu, GameScene.Bosque)]
     [TestCase(GameScene.Bosque, GameScene.MainMenu)]
     [TestCase(GameScene.Resultado, GameScene.Bosque)]
-    [TestCase(GameScene.Bosque, GameScene.Resultado)]
     [TestCase(GameScene.Tienda, GameScene.Tienda)]
     public void Evaluate_PairOutsideTable_IsRejectedEvenInPreparation(GameScene origin, GameScene destination)
     {
@@ -62,12 +93,12 @@ public class NavigationRuleTests
     }
 
     [Test]
-    public void EvaluateStart_OnlyFromMainMenu()
+    public void EvaluateStart_FromMainMenuOrResultado()
     {
         foreach (GameScene origin in AllScenes)
         {
             NavigationResult result = NavigationRule.EvaluateStart(origin);
-            bool expected = origin == GameScene.MainMenu;
+            bool expected = origin == GameScene.MainMenu || origin == GameScene.Resultado;
 
             Assert.That(result.Allowed, Is.EqualTo(expected), origin.ToString());
             Assert.That(result.Rejection, Is.EqualTo(expected

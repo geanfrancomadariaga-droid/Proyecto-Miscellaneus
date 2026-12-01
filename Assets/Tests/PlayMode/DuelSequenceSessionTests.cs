@@ -5,6 +5,7 @@ using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using UnityEngine.UI;
 
 // Con partida: se crea justo antes de cargar SampleScene, para que el Awake
 // del controlador la capture igual que en una carga de escena real.
@@ -138,6 +139,57 @@ public class DuelSequenceSessionTests : SampleDuelTestFixture
         Assert.That(GameSession.Current.CurrentDuel, Is.EqualTo(1));
         Assert.That(GameSession.Current.Progression.SapUnlocked, Is.False);
         Assert.That(finished.Phase, Is.EqualTo(DuelPhase.Completed));
+    }
+
+    [Test]
+    public void DefeatWithSession_ContinueGoesToResultado()
+    {
+        SceneNavigatorTestDouble navigator = ReplaceNavigator();
+        ReachCombat(1);
+
+        player.TakeDamage(player.MaxHealth);
+        AssertMirrored(DuelPhase.Defeated);
+        var retry = Named<Button>("RetryButton");
+        Assert.That(retry.GetComponentInChildren<Text>(true).text, Is.EqualTo("CONTINUAR"));
+        Click("RetryButton");
+
+        Assert.That(navigator.Loads, Is.EqualTo(1));
+        Assert.That(navigator.LastLoaded, Is.EqualTo("Resultado"));
+        Assert.That(GameSession.Current, Is.SameAs(session), "Resultado lee la partida terminada.");
+    }
+
+    [Test]
+    public void CompletedWithSession_ContinueGoesToResultado()
+    {
+        SceneNavigatorTestDouble navigator = ReplaceNavigator();
+        ReachCombat(3);
+
+        DefeatOpponent();
+        AssertMirrored(DuelPhase.Completed);
+        var action = Named<Button>("Acción de partida");
+        Assert.That(action.GetComponentInChildren<Text>(true).text, Is.EqualTo("CONTINUAR"));
+        Click("Acción de partida");
+
+        Assert.That(navigator.Loads, Is.EqualTo(1));
+        Assert.That(navigator.LastLoaded, Is.EqualTo("Resultado"));
+        Assert.That(GameSession.Current, Is.SameAs(session));
+        Assert.That(session.Phase, Is.EqualTo(DuelPhase.Completed));
+    }
+
+    // La escena guardada enlaza el Navegador real en las dos UI; se comprueba y se sustituye
+    // por el doble, que no carga escenas (cargar Resultado descargaria el Test Runner).
+    private SceneNavigatorTestDouble ReplaceNavigator()
+    {
+        SceneNavigator real = All<SceneNavigator>().Single();
+        var fake = new GameObject("Navegador de prueba").AddComponent<SceneNavigatorTestDouble>();
+        SceneManager.MoveGameObjectToScene(fake.gameObject, sample);
+        foreach (Component ui in new Component[] { All<DefeatScreenUI>().Single(), All<DuelFlowUI>().Single() })
+        {
+            var field = ui.GetType().GetField("navigator", Private);
+            Assert.That(field.GetValue(ui), Is.SameAs(real), $"{ui.GetType().Name}.navigator");
+            field.SetValue(ui, fake);
+        }
+        return fake;
     }
 
     // Simula salir del Bosque y volver: se descarga la copia y se carga otra con la misma partida.

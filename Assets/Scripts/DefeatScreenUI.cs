@@ -2,18 +2,31 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
-/// <summary>Muestra la derrota y reinicia el duelo recargando la escena activa.</summary>
+/// <summary>
+/// Muestra la derrota. Sin partida, el boton reinicia el duelo recargando la escena activa.
+/// Con partida, el boton dice CONTINUAR y lleva a la escena Resultado.
+/// </summary>
 [DisallowMultipleComponent]
 public class DefeatScreenUI : MonoBehaviour
 {
     [SerializeField] private PlayerDefeatController defeatController;
     [SerializeField] private GameObject defeatPanel;
     [SerializeField] private Button retryButton;
+    [Tooltip("Solo se usa con partida: lleva a Resultado. Sin partida puede quedar vacio.")]
+    [SerializeField] private SceneNavigator navigator;
 
     private PlayerDefeatController subscribedController;
     private Button subscribedButton;
     private bool panelShown;
     private bool reloadRequested;
+    // Partida capturada en Awake, igual que DuelSequenceController.
+    private GameSessionData session;
+
+    protected virtual void Awake()
+    {
+        // La sesion se lee solo aqui. Si la partida se crea despues, no se detecta.
+        session = GameSession.Current;
+    }
 
     protected virtual void OnEnable()
     {
@@ -52,6 +65,13 @@ public class DefeatScreenUI : MonoBehaviour
             return;
 
         panelShown = true;
+        // Con partida no se reintenta aqui: se continua hacia Resultado.
+        if (session != null)
+        {
+            Text caption = retryButton.GetComponentInChildren<Text>(true);
+            if (caption != null)
+                caption.text = "CONTINUAR";
+        }
         defeatPanel.SetActive(true);
     }
 
@@ -60,6 +80,12 @@ public class DefeatScreenUI : MonoBehaviour
         if (!isActiveAndEnabled || reloadRequested || subscribedController == null ||
             !subscribedController.IsDefeated)
             return;
+
+        if (session != null)
+        {
+            GoToResult();
+            return;
+        }
 
         Scene scene = SceneManager.GetActiveScene();
         if (!CanLoadScene(scene.buildIndex))
@@ -73,6 +99,22 @@ public class DefeatScreenUI : MonoBehaviour
         // LoadScene termina en el siguiente frame: ignorar clics adicionales.
         reloadRequested = true;
         ReloadScene(scene.buildIndex);
+    }
+
+    // Con partida, la derrota termina en Resultado. No se recarga: la partida quedaria a medias.
+    private void GoToResult()
+    {
+        if (navigator == null)
+        {
+            Debug.LogError("DefeatScreenUI: asigna Navigator en el Inspector para ir a Resultado.", this);
+            return;
+        }
+
+        NavigationResult result = navigator.TryGo(GameScene.Resultado);
+        // CargaEnCurso es solo un doble clic; EscenaNoDisponible ya lo informa SceneNavigator.
+        if (!result.Allowed && result.Rejection != NavigationRejection.CargaEnCurso &&
+            result.Rejection != NavigationRejection.EscenaNoDisponible)
+            Debug.LogWarning($"DefeatScreenUI: no se puede ir a Resultado ({result.Rejection}).", this);
     }
 
     // Solo estas operaciones se sustituyen en pruebas; no recargan el Test Runner.

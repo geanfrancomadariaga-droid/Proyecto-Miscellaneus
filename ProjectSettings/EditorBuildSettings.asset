@@ -17,6 +17,9 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/Alquimia.unity
     guid: 22cc45af26df6db4b8a768a68bb415e8
+  - enabled: 1
+    path: Assets/Scenes/Resultado.unity
+    guid: 6d498756e11e27a459636d7719ee6459
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 2bcd2660ca9b64942af0de543d8d7100, type: 3}
   m_UseUCBPForAssetBundles: 0
