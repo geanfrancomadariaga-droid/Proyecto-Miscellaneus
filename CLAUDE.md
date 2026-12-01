@@ -76,6 +76,13 @@ Pure C# classes (no `MonoBehaviour`) contain the testable rules; MonoBehaviours 
 - You may run PlayMode tests from the command line without asking, using `C:\Unity\TestResults\` as the scratch folder. If the Editor has the project open, the command fails: tell the developer to close it instead of retrying.
 - Report real totals from the XML. Previous totals (e.g. "701") are historical.
 
+## Progress (updated 30/11/2026)
+
+Reported by the developer; re-verify before relying on it.
+
+- Done and verified: tasks T1–T16, camera (T12b), Alchemy table (T13, T14), forest map (M1 `88bd17e`, M2 `8356921`, M3 `f90dd0b`).
+- Pending: manual test of the full map; witch dialogue in the Shop (T15); `Resultado` screen with defeat and restart (T18); APK on the Samsung J6+; README; video.
+
 ## Current plan: multi-scene migration (decided 29/11/2026)
 
 - Target scenes: `MainMenu`, `Bosque`, `Tienda`, `Alquimia`, `Resultado`. Pause stays an overlay. `SampleScene` stays playable until the final rename.
