@@ -43,3 +43,7 @@ Desktop.ini
 
 # Burst debug information
 *_BurstDebugInformation_DoNotShip/
+
+# SFX de terceros: su licencia prohibe redistribuirlos sueltos
+Assets/Audio/ThirdParty/
+Assets/Audio/ThirdParty.meta

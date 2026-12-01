@@ -27,15 +27,80 @@ public class GameScenesSetupTests
     public void SetUp()
     {
         GameSession.End();
+        DestroyMusic();
     }
 
     [UnityTearDown]
     public IEnumerator TearDown()
     {
         GameSession.End();
+        // La musica de MainMenu pasa a DontDestroyOnLoad: hay que quitarla a mano.
+        DestroyMusic();
         if (loaded.IsValid() && loaded.isLoaded)
             yield return SceneManager.UnloadSceneAsync(loaded);
     }
+
+    private static MusicPlayer[] AllMusic() =>
+        Object.FindObjectsByType<MusicPlayer>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+
+    private static void DestroyMusic()
+    {
+        foreach (var player in AllMusic())
+            Object.DestroyImmediate(player.gameObject);
+    }
+
+    [UnityTest]
+    public IEnumerator MainMenu_HasSingleMusicPlayer_ThatSurvivesSceneChanges()
+    {
+        yield return Load("Assets/Scenes/MainMenu.unity");
+
+        var players = AllMusic();
+        Assert.That(players.Length, Is.EqualTo(1));
+        MusicPlayer music = players[0];
+        Assert.That(music.name, Is.EqualTo("Música"));
+        Assert.That(music.gameObject.scene.name, Is.EqualTo("DontDestroyOnLoad"));
+        Assert.That(music.Started, Is.True);
+        var clip = (AudioClip)FieldOf(music, "music");
+        Assert.That(clip, Is.Not.Null);
+        Assert.That(clip.name, Is.EqualTo("Music for games"));
+        Assert.That(music.Source.loop, Is.True);
+        Assert.That(music.Source.spatialBlend, Is.Zero);
+        Assert.That(music.Source.volume, Is.EqualTo(.5f));
+
+        // Volver a MainMenu: la nueva copia se destruye y sigue la misma musica.
+        yield return SceneManager.UnloadSceneAsync(loaded);
+        yield return Load("Assets/Scenes/MainMenu.unity");
+        yield return null; // Destroy se completa al final del frame
+
+        Assert.That(AllMusic(), Is.EqualTo(new[] { music }));
+        Assert.That(MusicPlayer.Instance, Is.SameAs(music));
+    }
+
+    [UnityTest]
+    public IEnumerator OtherScenes_HaveNoMusicPlayer(
+        [Values("Tienda", "Alquimia", "Resultado")] string sceneName)
+    {
+        yield return Load($"Assets/Scenes/{sceneName}.unity");
+
+        Assert.That(All<MusicPlayer>(), Is.Empty);
+        Assert.That(AllMusic(), Is.Empty);
+    }
+
+#if UNITY_EDITOR
+    [Test]
+    public void Music_ImportedAsStreamingVorbis()
+    {
+        var importer = (UnityEditor.AudioImporter)UnityEditor.AssetImporter.GetAtPath(
+            "Assets/Audio/Music/Music for games.mp3");
+        var settings = importer.defaultSampleSettings;
+
+        Assert.That(settings.loadType, Is.EqualTo(AudioClipLoadType.Streaming));
+        Assert.That(settings.compressionFormat, Is.EqualTo(AudioCompressionFormat.Vorbis));
+        Assert.That(settings.quality, Is.EqualTo(.5f).Within(.001f));
+        Assert.That(settings.preloadAudioData, Is.False);
+        // Sonido 2D: lo comprueba MainMenu_HasSingleMusicPlayer_ThatSurvivesSceneChanges (spatialBlend 0).
+    }
+#endif
 
     [Test]
     public void SceneList_HasExpectedOrder_WithMainMenuFirst()

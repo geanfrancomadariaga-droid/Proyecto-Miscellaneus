@@ -70,6 +70,7 @@ public static class GameScenesSetupEditor
             NewLabel(canvas, "Título", "MISCELLANEUS", 48, .10f, .55f, .90f, .80f);
             var play = NewButton(canvas, "Jugar", "JUGAR", .38f, .25f, .62f, .40f);
             Link(Ensure<NewGameButton>(play.gameObject), "navigator", navigator);
+            EnsureMusic(canvas.scene);
         });
 
         BuildScene(GameScene.Tienda, sample, templateCanvas, templateEvents, templateCamera, TiendaContent);
@@ -80,6 +81,110 @@ public static class GameScenesSetupEditor
         BuildScene(GameScene.Resultado, sample, templateCanvas, templateEvents, templateCamera, ResultContent);
 
         UpdateBuildSettings();
+    }
+
+    private const string MusicOperation = "Integrar música";
+    private const string MusicPath = "Assets/Audio/Music/Music for games.mp3";
+    private const string MusicObjectName = "Música";
+    // Calidad Vorbis media (0 a 1; el Inspector la muestra como 50).
+    private const float MusicQuality = .5f;
+
+    [MenuItem("Tools/Miscellaneus/Integrar música")]
+    public static void IntegrateMusic()
+    {
+        if (EditorApplication.isPlayingOrWillChangePlaymode || PrefabStageUtility.GetCurrentPrefabStage() != null)
+        {
+            Debug.LogError("Sal de Play y del modo Prefab antes de integrar la música.");
+            return;
+        }
+        if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+            return;
+
+        string previous = SceneManager.GetActiveScene().path;
+        try
+        {
+            BuildMusicOnly();
+            Debug.Log($"{MusicOperation}: MainMenu guardada.");
+        }
+        catch (Exception e)
+        {
+            Debug.LogError($"{MusicOperation}: {e.Message}");
+        }
+        finally
+        {
+            if (!string.IsNullOrEmpty(previous))
+                EditorSceneManager.OpenScene(previous, OpenSceneMode.Single);
+        }
+    }
+
+    /// <summary>Entrada para -executeMethod. Lanza si falla para que Unity salga con error.</summary>
+    public static void IntegrateMusicInBatch()
+    {
+        BuildMusicOnly();
+        var importer = (AudioImporter)AssetImporter.GetAtPath(MusicPath);
+        Debug.Log($"{MusicOperation}: {PathOf(GameScene.MainMenu)} guardada. Tamaño importado: " +
+            $"{ImporterSize(importer, "compSize")} bytes (original {ImporterSize(importer, "origSize")} bytes).");
+    }
+
+    // Tamanos que muestra el Inspector del audio (propiedades internas de AudioImporter).
+    private static string ImporterSize(AudioImporter importer, string property)
+    {
+        var info = typeof(AudioImporter).GetProperty(property,
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic |
+            System.Reflection.BindingFlags.Public);
+        return info != null ? info.GetValue(importer)?.ToString() : "desconocido";
+    }
+
+    // Solo abre y guarda MainMenu: no toca las demas escenas ni la Scene List.
+    private static void BuildMusicOnly()
+    {
+        string path = PathOf(GameScene.MainMenu);
+        Scene scene = EditorSceneManager.OpenScene(path, OpenSceneMode.Single);
+        EnsureMusic(scene);
+        if (!EditorSceneManager.SaveScene(scene, path))
+            throw new InvalidOperationException($"No se pudo guardar {path}.");
+    }
+
+    // Un unico objeto raiz "Música" con AudioSource y MusicPlayer.
+    private static void EnsureMusic(Scene scene)
+    {
+        var clip = ConfigureMusicImport();
+        var go = Root(scene, MusicObjectName, create: true);
+        var source = Ensure<AudioSource>(go);
+        source.playOnAwake = false;
+        source.loop = true;
+        source.spatialBlend = 0f;
+        var player = Ensure<MusicPlayer>(go);
+        Link(player, "music", clip);
+    }
+
+    // Importacion reproducible: Streaming (no carga todo el archivo en memoria) y Vorbis de
+    // calidad media. Solo reimporta si algun ajuste es distinto.
+    private static AudioClip ConfigureMusicImport()
+    {
+        var importer = AssetImporter.GetAtPath(MusicPath) as AudioImporter ??
+            throw new InvalidOperationException($"Falta {MusicPath}.");
+
+        // "Sin 3D": en Unity 6 el importador ya no tiene esa opcion (el "3D: 1" del .meta es un
+        // campo antiguo sin efecto). El sonido es 2D porque el AudioSource usa spatialBlend = 0.
+        bool changed = false;
+        var settings = importer.defaultSampleSettings;
+        if (settings.loadType != AudioClipLoadType.Streaming ||
+            settings.compressionFormat != AudioCompressionFormat.Vorbis ||
+            !Mathf.Approximately(settings.quality, MusicQuality) || settings.preloadAudioData)
+        {
+            settings.loadType = AudioClipLoadType.Streaming;
+            settings.compressionFormat = AudioCompressionFormat.Vorbis;
+            settings.quality = MusicQuality;
+            settings.preloadAudioData = false;
+            importer.defaultSampleSettings = settings;
+            changed = true;
+        }
+        if (changed)
+            importer.SaveAndReimport();
+
+        return AssetDatabase.LoadAssetAtPath<AudioClip>(MusicPath) ??
+            throw new InvalidOperationException($"{MusicPath} no se importo como AudioClip.");
     }
 
     private const string ResultOperation = "Crear escena Resultado";
