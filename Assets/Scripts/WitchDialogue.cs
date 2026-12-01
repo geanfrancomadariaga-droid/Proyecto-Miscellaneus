@@ -58,6 +58,19 @@ public static class WitchDialogue
         }
     }
 
+    /// <summary>
+    /// Lineas de esta visita: la primera vez en la etapa, todo el dialogo; despues, solo la
+    /// pista final, calculada con la situacion actual. No marca nada: solo lee la partida.
+    /// </summary>
+    public static string[] LinesForVisit(GameSessionData session)
+    {
+        string[] all = LinesFor(session);
+        if (session == null || !session.HasSeenWitchStage(StageOf(session.Progression)))
+            return all;
+        // La pista es siempre la ultima linea de LinesFor (lo comprueban las pruebas).
+        return new[] { all[all.Length - 1] };
+    }
+
     /// <summary>Etapa segun los desbloqueos: 1 antes del duelo 1, 2 tras ganarlo, 3 tras el duelo 2.
     /// Coincide con el numero del rival pendiente.</summary>
     public static int StageOf(DuelProgressionGate progression)

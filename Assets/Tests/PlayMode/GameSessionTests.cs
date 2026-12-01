@@ -197,4 +197,36 @@ public class GameSessionTests
 
         Assert.That(GameSession.Current, Is.Null);
     }
+
+    [Test]
+    public void WitchStages_NotSeenAtStart()
+    {
+        GameSessionData data = GameSession.StartNew();
+
+        for (int stage = 1; stage <= 3; stage++)
+            Assert.That(data.HasSeenWitchStage(stage), Is.False, $"Etapa {stage}");
+    }
+
+    [Test]
+    public void MarkWitchStageSeen_OnlyThatStage_AndRepeatIsHarmless()
+    {
+        GameSessionData data = GameSession.StartNew();
+
+        data.MarkWitchStageSeen(2);
+        data.MarkWitchStageSeen(2);
+
+        Assert.That(data.HasSeenWitchStage(1), Is.False);
+        Assert.That(data.HasSeenWitchStage(2), Is.True);
+        Assert.That(data.HasSeenWitchStage(3), Is.False);
+    }
+
+    [Test]
+    public void StartNew_ForgetsWitchStagesSeen()
+    {
+        GameSession.StartNew().MarkWitchStageSeen(1);
+
+        GameSessionData next = GameSession.StartNew();
+
+        Assert.That(next.HasSeenWitchStage(1), Is.False);
+    }
 }

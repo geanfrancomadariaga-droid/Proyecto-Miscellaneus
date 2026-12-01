@@ -66,52 +66,150 @@ public class GameScenesSetupTests
     }
 
     [UnityTest]
-    public IEnumerator Tienda_HasWitchDialogueAndTwoDestinations()
+    public IEnumerator Tienda_VisualNovelLayout_WithTapZoneAndTwoDestinations()
     {
         yield return Load("Assets/Scenes/Tienda.unity");
         SceneNavigator navigator = AssertSharedSetup();
 
-        // Sin partida: una sola linea y sin SIGUIENTE ni OMITIR.
-        Assert.That(TextNamed("Diálogo").text, Is.EqualTo(WitchDialogue.SinPartida));
-        var witch = All<Image>().Single(i => i.name == "Bruja");
-        Assert.That(witch.sprite, Is.Not.Null);
+        // Ya no existen SIGUIENTE ni OMITIR.
+        Assert.That(All<Transform>().Any(t => t.name == "Siguiente" || t.name == "Omitir"), Is.False);
+
+        // Fondos: nitido visible, difuminado y sombra transparentes al empezar.
+        var sharp = ImageNamed("FondoNitido");
+        var blurred = ImageNamed("FondoDifuminado");
+        var shade = ImageNamed("Sombra");
+        Assert.That(sharp.sprite.name, Is.EqualTo("Shop temp 1"));
+        Assert.That(blurred.sprite.name, Is.EqualTo("Shop temp 2"));
+        Assert.That(sharp.color.a, Is.EqualTo(1f));
+        Assert.That(blurred.color.a, Is.Zero);
+        Assert.That(shade.color.a, Is.Zero);
+        foreach (var backdrop in new[] { sharp, blurred })
+        {
+            var fitter = backdrop.GetComponent<AspectRatioFitter>();
+            Assert.That(fitter.aspectMode, Is.EqualTo(AspectRatioFitter.AspectMode.EnvelopeParent));
+            Assert.That(fitter.aspectRatio, Is.EqualTo(632f / 317f).Within(.001f));
+        }
+        var fade = All<ShopBackdropFade>().Single();
+        Assert.That(FieldOf(fade, "blurred"), Is.SameAs(blurred));
+        Assert.That(FieldOf(fade, "shade"), Is.SameAs(shade));
+
+        var witch = ImageNamed("Bruja");
         Assert.That(witch.sprite.name, Is.EqualTo("tilemap_packed_120"));
         Assert.That(witch.sprite.texture.filterMode, Is.EqualTo(FilterMode.Point));
         Assert.That(witch.preserveAspect, Is.True);
         Assert.That(witch.color, Is.EqualTo(Color.white));
-        Assert.That(witch.rectTransform.sizeDelta, Is.EqualTo(new Vector2(256f, 256f)), "16 veces el sprite de 16 px.");
+        Assert.That(witch.rectTransform.sizeDelta, Is.EqualTo(new Vector2(320f, 320f)), "20 veces el sprite de 16 px.");
+        Assert.That(witch.rectTransform.anchorMin.x, Is.LessThan(.42f), "A la izquierda del globo.");
 
-        var dialogue = All<WitchDialogueUI>().Single();
+        var balloon = ImageNamed("Globo");
+        var tail = ImageNamed("Cola");
+        Assert.That(tail.color, Is.EqualTo(balloon.color));
+        Assert.That(tail.sprite, Is.Null, "Sin arte nuevo.");
+        Assert.That(tail.rectTransform.localEulerAngles.z, Is.EqualTo(45f).Within(.01f));
+        Assert.That(tail.rectTransform.anchorMin.x, Is.EqualTo(balloon.rectTransform.anchorMin.x),
+            "En el borde izquierdo del globo, hacia la bruja.");
+
+        // Texto con rich text, indicador ">>" oculto y la zona de toque con el dialogo.
+        var dialogueText = TextNamed("Diálogo");
+        Assert.That(dialogueText.supportRichText, Is.True);
+        var indicator = TextNamed("Avance");
+        Assert.That(indicator.text, Is.EqualTo(">>"));
+        Assert.That(indicator.raycastTarget, Is.False);
+        Assert.That(indicator.gameObject.activeSelf, Is.False, "Sin partida no hay a donde avanzar.");
+        var touch = ImageNamed("ZonaToque");
+        Assert.That(touch.raycastTarget, Is.True);
+        Assert.That(touch.color.a, Is.Zero);
+        Assert.That(touch.rectTransform.anchorMin, Is.EqualTo(Vector2.zero));
+        Assert.That(touch.rectTransform.anchorMax, Is.EqualTo(Vector2.one));
+        var dialogue = touch.GetComponent<WitchDialogueUI>();
+        Assert.That(All<WitchDialogueUI>().Single(), Is.SameAs(dialogue));
         Assert.That(dialogue.isActiveAndEnabled, Is.True);
-        var next = All<Button>().Single(b => b.name == "Siguiente");
-        var skip = All<Button>().Single(b => b.name == "Omitir");
-        Assert.That(Caption(next), Is.EqualTo("SIGUIENTE"));
-        Assert.That(Caption(skip), Is.EqualTo("OMITIR"));
-        Assert.That(FieldOf(dialogue, "nextButton"), Is.SameAs(next));
-        Assert.That(FieldOf(dialogue, "skipButton"), Is.SameAs(skip));
-        Assert.That(FieldOf(dialogue, "dialogueText"), Is.SameAs(TextNamed("Diálogo")));
-        Assert.That(next.gameObject.activeSelf || skip.gameObject.activeSelf, Is.False);
+        Assert.That(FieldOf(dialogue, "dialogueText"), Is.SameAs(dialogueText));
+        Assert.That(FieldOf(dialogue, "advanceIndicator"), Is.SameAs(indicator));
+        Assert.That(FieldOf(dialogue, "letterSound"), Is.Null, "El audio va en otra tarea.");
 
+        // Solo la zona de toque y los botones reciben toques.
+        var receivers = All<Graphic>().Where(g => g.raycastTarget).Select(g => g.name).OrderBy(n => n).ToArray();
+        Assert.That(receivers, Is.EqualTo(new[] { "Ir a la mesa", "Volver al bosque", "ZonaToque" }));
+
+        // Botones uno al lado del otro, debajo del globo y por encima de la zona de toque.
         var buttons = All<NavigationButton>();
         Assert.That(buttons.Length, Is.EqualTo(2));
         AssertButton(buttons, GameScene.Alquimia, "IR A LA MESA DE ALQUIMIA", navigator);
         AssertButton(buttons, GameScene.Bosque, "VOLVER AL BOSQUE", navigator);
+        var back = (RectTransform)buttons.Single(b => b.Destination == GameScene.Bosque).transform;
+        var table = (RectTransform)buttons.Single(b => b.Destination == GameScene.Alquimia).transform;
+        Assert.That(back.anchorMin.y, Is.EqualTo(table.anchorMin.y));
+        Assert.That(back.anchorMax.y, Is.EqualTo(table.anchorMax.y));
+        Assert.That(back.anchorMax.x, Is.LessThanOrEqualTo(table.anchorMin.x), "VOLVER a la izquierda.");
+        Assert.That(back.anchorMax.y, Is.LessThanOrEqualTo(balloon.rectTransform.anchorMin.y), "Debajo del globo.");
+        foreach (var button in new Transform[] { back, table })
+            Assert.That(button.GetSiblingIndex(), Is.GreaterThan(touch.transform.GetSiblingIndex()));
         Assert.That(All<NewGameButton>(), Is.Empty);
     }
 
+#if UNITY_EDITOR
+    [TestCase("Assets/Art/Shop/Shop temp 1.png")]
+    [TestCase("Assets/Art/Shop/Shop temp 2.png")]
+    public void ShopBackgrounds_ImportedForAndroid(string path)
+    {
+        var importer = (UnityEditor.TextureImporter)UnityEditor.AssetImporter.GetAtPath(path);
+
+        Assert.That(importer.textureType, Is.EqualTo(UnityEditor.TextureImporterType.Sprite));
+        Assert.That(importer.spriteImportMode, Is.EqualTo(UnityEditor.SpriteImportMode.Single));
+        Assert.That(importer.filterMode, Is.EqualTo(FilterMode.Bilinear));
+        Assert.That(importer.textureCompression, Is.EqualTo(UnityEditor.TextureImporterCompression.Uncompressed));
+        Assert.That(importer.mipmapEnabled, Is.False);
+        Assert.That(importer.wrapMode, Is.EqualTo(TextureWrapMode.Clamp));
+        Assert.That(importer.maxTextureSize, Is.GreaterThanOrEqualTo(632), "Sin reducir la imagen.");
+        Assert.That(importer.GetPlatformTextureSettings("Android").overridden, Is.False);
+    }
+#endif
+
     [UnityTest]
-    public IEnumerator Tienda_WithStage2Session_StartsWithSapAndSkipsToHint()
+    public IEnumerator Tienda_WithStage2Session_StartsWithSapAndTapsToHint()
     {
         GameSessionData session = GameSession.StartNew();
         session.Progression.RecordVictory(1);
         session.CurrentDuel = 2;
 
         yield return Load("Assets/Scenes/Tienda.unity");
+        var dialogue = All<WitchDialogueUI>().Single();
 
+        dialogue.Tap();
         Assert.That(TextNamed("Diálogo").text, Is.EqualTo(WitchDialogue.SaviaDesbloqueada));
-        All<Button>().Single(b => b.name == "Omitir").onClick.Invoke();
+        Assert.That(TextNamed("Avance").gameObject.activeSelf, Is.True);
+        for (int i = 0; i < 4; i++) // pasa a 1, la completa, pasa a la pista y la completa
+            dialogue.Tap();
         Assert.That(TextNamed("Diálogo").text, Is.EqualTo(WitchDialogue.PistaFaltaSavia));
+        Assert.That(TextNamed("Avance").gameObject.activeSelf, Is.False);
+        Assert.That(session.HasSeenWitchStage(2), Is.True);
     }
+
+    // Raycast real del EventSystem: un toque en un boton llega al boton; en el globo, a la zona de toque.
+    [UnityTest]
+    public IEnumerator Tienda_Raycast_ButtonsWinOverTapZone()
+    {
+        yield return Load("Assets/Scenes/Tienda.unity");
+        yield return null; // un frame para que el Canvas calcule posiciones
+        var events = All<EventSystem>().Single();
+
+        foreach (string name in new[] { "Volver al bosque", "Ir a la mesa" })
+            Assert.That(FirstHit(events, ImageNamed(name).rectTransform), Is.EqualTo(name));
+        Assert.That(FirstHit(events, ImageNamed("Globo").rectTransform), Is.EqualTo("ZonaToque"));
+        Assert.That(FirstHit(events, ImageNamed("Bruja").rectTransform), Is.EqualTo("ZonaToque"));
+    }
+
+    private static string FirstHit(EventSystem events, RectTransform target)
+    {
+        // Canvas en Screen Space Overlay: la posicion en el mundo es la posicion en pantalla.
+        Vector2 point = target.TransformPoint(target.rect.center);
+        var results = new System.Collections.Generic.List<RaycastResult>();
+        events.RaycastAll(new PointerEventData(events) { position = point }, results);
+        return results.Count > 0 ? results[0].gameObject.name : "(nada)";
+    }
+
+    private Image ImageNamed(string name) => All<Image>().Single(i => i.name == name);
 
     private static object FieldOf(Component owner, string field) => owner.GetType()
         .GetField(field, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)

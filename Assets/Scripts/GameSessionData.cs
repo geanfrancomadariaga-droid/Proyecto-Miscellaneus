@@ -85,6 +85,18 @@ public sealed class GameSessionData
             ingredientRespawns.Remove(pointId);
     }
 
+    // Etapas (1, 2, 3) cuyo dialogo completo de la bruja ya se mostro en esta partida.
+    private readonly HashSet<int> witchStagesSeen = new HashSet<int>();
+
+    /// <summary>True si la bruja ya dijo todo el dialogo de esa etapa en esta partida.</summary>
+    public bool HasSeenWitchStage(int stage) => witchStagesSeen.Contains(stage);
+
+    /// <summary>Recuerda que la bruja ya dijo todo el dialogo de esa etapa.</summary>
+    public void MarkWitchStageSeen(int stage)
+    {
+        witchStagesSeen.Add(stage);
+    }
+
     public IngredientInventory Inventory { get; } = new IngredientInventory();
 
     // Una reserva por elemento, organizadas igual que en EquippedPotionCharges.

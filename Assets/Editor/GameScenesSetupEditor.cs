@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using UnityEditor;
 using UnityEditor.Events;
@@ -145,8 +146,8 @@ public static class GameScenesSetupEditor
     private const string TilesetPath = "Assets/Art/ThirdParty/Kenney_MonochromeRPG/tilemap_packed.png";
     // Personaje con sombrero del tileset de Kenney (16x16 px, filtro Point en la importacion).
     private const string WitchSpriteName = "tilemap_packed_120";
-    // 16 veces el sprite: escalado entero exacto a la resolucion de referencia (960x540).
-    private const float WitchSize = 256f;
+    // 20 veces el sprite: escalado entero exacto a la resolucion de referencia (960x540).
+    private const float WitchSize = 320f;
 
     [MenuItem("Tools/Miscellaneus/Integrar diálogo de la bruja")]
     public static void IntegrateWitchDialogue()
@@ -192,36 +193,174 @@ public static class GameScenesSetupEditor
             Root(sample, "Main Camera"), TiendaContent);
     }
 
-    // Tienda estilo novela visual: la bruja, su dialogo segun el progreso y los dos viajes.
+    // Fondo de la Tienda: imagen generada con IA (nitida) y su version difuminada.
+    // El difuminado viene ya hecho en el archivo; no se calcula en tiempo real.
+    private const string ShopSharpPath = "Assets/Art/Shop/Shop temp 1.png";
+    private const string ShopBlurredPath = "Assets/Art/Shop/Shop temp 2.png";
+    // Tamano maximo de importacion: mayor que los 632 px de ancho, asi que no se reduce.
+    private const int ShopMaxTextureSize = 1024;
+    private static readonly Color BalloonColor = new Color(.086f, .059f, .122f, .92f);
+    private const float TailSize = 28f;
+
+    // Orden de dibujo de la Tienda (de atras hacia delante). Los botones van despues de
+    // ZonaToque para que sus toques no lleguen al dialogo.
+    private static readonly string[] TiendaOrder =
+    {
+        "Fondo", "FondoNitido", "FondoDifuminado", "Sombra", "Bruja", "Cola", "Globo", "Diálogo", "Avance",
+        "ZonaToque", "Volver al bosque", "Ir a la mesa"
+    };
+
+    // Tienda estilo novela visual: fondo que se difumina, la bruja grande a la izquierda,
+    // el globo de dialogo a la derecha y debajo los dos viajes.
     private static void TiendaContent(GameObject canvas, SceneNavigator navigator)
     {
         var witchSprite = AssetDatabase.LoadAllAssetsAtPath(TilesetPath).OfType<Sprite>()
             .SingleOrDefault(s => s.name == WitchSpriteName) ??
             throw new InvalidOperationException($"Falta el sprite {WitchSpriteName} en {TilesetPath}.");
 
-        // Tamano fijo centrado en la zona izquierda (antes un rectangulo gris estirado).
+        // Restos de la version anterior: SIGUIENTE, OMITIR y el dialogo en el Canvas.
+        foreach (string old in new[] { "Siguiente", "Omitir" })
+        {
+            var child = canvas.transform.Find(old);
+            if (child != null) Object.DestroyImmediate(child.gameObject);
+        }
+        if (canvas.TryGetComponent(out WitchDialogueUI oldDialogue))
+            Object.DestroyImmediate(oldDialogue);
+
+        // Fondos: si falta una imagen, color oscuro provisional con la misma transicion.
+        Sprite sharpSprite = ConfigureShopBackground(ShopSharpPath);
+        Sprite blurredSprite = ConfigureShopBackground(ShopBlurredPath);
+        Backdrop(canvas, "FondoNitido", sharpSprite, 1f);
+        var blurred = Backdrop(canvas, "FondoDifuminado", blurredSprite, 0f);
+        var shade = Ensure<Image>(Rect(canvas, "Sombra"));
+        Layout(shade.gameObject, 0, 0, 1, 1);
+        shade.sprite = null;
+        shade.color = new Color(0f, 0f, 0f, 0f);
+        shade.raycastTarget = false;
+        var fade = Ensure<ShopBackdropFade>(canvas);
+        Link(fade, "blurred", blurred);
+        Link(fade, "shade", shade);
+
+        // Bruja: tamano fijo, a la izquierda y centrada en vertical.
         var witch = Rect(canvas, "Bruja");
         var witchRect = Require<RectTransform>(witch);
-        witchRect.anchorMin = witchRect.anchorMax = new Vector2(.23f, .575f);
+        witchRect.anchorMin = witchRect.anchorMax = new Vector2(.21f, .50f);
         witchRect.pivot = new Vector2(.5f, .5f);
         witchRect.sizeDelta = new Vector2(WitchSize, WitchSize);
         witchRect.anchoredPosition = Vector2.zero;
+        witchRect.localRotation = Quaternion.identity;
         var witchImage = Ensure<Image>(witch);
         witchImage.sprite = witchSprite;
         witchImage.color = Color.white;
         witchImage.preserveAspect = true;
         witchImage.raycastTarget = false;
 
-        var dialogue = Ensure<WitchDialogueUI>(canvas);
-        Link(dialogue, "dialogueText",
-            NewLabel(canvas, "Diálogo", WitchDialogue.SinPartida, 24, .42f, .60f, .95f, .88f));
-        Link(dialogue, "nextButton", NewButton(canvas, "Siguiente", "SIGUIENTE", .42f, .48f, .67f, .57f));
-        Link(dialogue, "skipButton", NewButton(canvas, "Omitir", "OMITIR", .70f, .48f, .95f, .57f));
+        // Globo oscuro y su "cola": un cuadrado girado 45 grados del mismo color, medio
+        // escondido detras del borde izquierdo del globo, asoma como un triangulo hacia la bruja.
+        var balloon = Ensure<Image>(Rect(canvas, "Globo"));
+        Layout(balloon.gameObject, .42f, .36f, .96f, .90f);
+        balloon.sprite = null;
+        balloon.color = BalloonColor;
+        balloon.raycastTarget = false;
+        var tail = Ensure<Image>(Rect(canvas, "Cola"));
+        var tailRect = tail.rectTransform;
+        tailRect.anchorMin = tailRect.anchorMax = new Vector2(.42f, .74f);
+        tailRect.pivot = new Vector2(.5f, .5f);
+        tailRect.sizeDelta = new Vector2(TailSize, TailSize);
+        tailRect.anchoredPosition = Vector2.zero;
+        tailRect.localRotation = Quaternion.Euler(0f, 0f, 45f);
+        tail.sprite = null;
+        tail.color = BalloonColor;
+        tail.raycastTarget = false;
 
-        NavigationTo(canvas, navigator, "Ir a la mesa", "IR A LA MESA DE ALQUIMIA", GameScene.Alquimia,
-            .45f, .30f, .93f, .45f);
+        // Texto del dialogo dentro del globo. Rich text: la parte aun no escrita va transparente.
+        var dialogueText = NewLabel(canvas, "Diálogo", WitchDialogue.SinPartida, 24, .45f, .46f, .93f, .86f);
+        dialogueText.alignment = TextAnchor.UpperLeft;
+        dialogueText.supportRichText = true;
+        // Indicador de avance en la esquina inferior derecha del globo; parpadea y no recibe toques.
+        var indicator = NewLabel(canvas, "Avance", ">>", 20, .87f, .37f, .95f, .45f);
+        indicator.alignment = TextAnchor.LowerRight;
+        indicator.gameObject.SetActive(false);
+
+        // Zona de toque transparente a pantalla completa con el dialogo.
+        var touch = Ensure<Image>(Rect(canvas, "ZonaToque"));
+        Layout(touch.gameObject, 0, 0, 1, 1);
+        touch.sprite = null;
+        touch.color = new Color(0f, 0f, 0f, 0f);
+        touch.raycastTarget = true;
+        var dialogue = Ensure<WitchDialogueUI>(touch.gameObject);
+        Link(dialogue, "dialogueText", dialogueText);
+        Link(dialogue, "advanceIndicator", indicator);
+
         NavigationTo(canvas, navigator, "Volver al bosque", "VOLVER AL BOSQUE", GameScene.Bosque,
-            .45f, .10f, .93f, .25f);
+            .42f, .14f, .68f, .30f);
+        NavigationTo(canvas, navigator, "Ir a la mesa", "IR A LA MESA DE ALQUIMIA", GameScene.Alquimia,
+            .70f, .14f, .96f, .30f);
+
+        for (int i = 0; i < TiendaOrder.Length; i++)
+        {
+            var child = canvas.transform.Find(TiendaOrder[i]) ??
+                throw new InvalidOperationException($"Falta {TiendaOrder[i]} en la Tienda.");
+            child.SetSiblingIndex(i);
+        }
+    }
+
+    // Fondo a pantalla completa que cubre todo sin deformarse (recorta los bordes que sobren).
+    private static Image Backdrop(GameObject canvas, string name, Sprite sprite, float alpha)
+    {
+        var go = Rect(canvas, name);
+        var image = Ensure<Image>(go);
+        image.sprite = sprite;
+        image.preserveAspect = false;
+        image.raycastTarget = false;
+        Color color = sprite != null ? Color.white : BackgroundColor;
+        color.a = alpha;
+        image.color = color;
+        var fitter = Ensure<AspectRatioFitter>(go);
+        fitter.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
+        fitter.aspectRatio = sprite != null ? sprite.rect.width / sprite.rect.height : 16f / 9f;
+        return image;
+    }
+
+    // Importacion reproducible de un fondo: Sprite, sin compresion (la compresion de Android
+    // produce bandas en el difuminado), filtro Bilinear (el escalado no es entero), sin mipmaps.
+    // Solo reimporta si algun ajuste es distinto. Devuelve null si la imagen no existe.
+    private static Sprite ConfigureShopBackground(string path)
+    {
+        var importer = AssetImporter.GetAtPath(path) as TextureImporter;
+        if (importer == null)
+        {
+            Debug.LogWarning($"{WitchOperation}: falta {path}; se usa un fondo oscuro provisional.");
+            return null;
+        }
+
+        bool changed = false;
+        void Set<T>(T current, T desired, Action<T> apply)
+        {
+            if (EqualityComparer<T>.Default.Equals(current, desired)) return;
+            apply(desired);
+            changed = true;
+        }
+        Set(importer.textureType, TextureImporterType.Sprite, v => importer.textureType = v);
+        Set(importer.spriteImportMode, SpriteImportMode.Single, v => importer.spriteImportMode = v);
+        Set(importer.filterMode, FilterMode.Bilinear, v => importer.filterMode = v);
+        Set(importer.textureCompression, TextureImporterCompression.Uncompressed, v => importer.textureCompression = v);
+        Set(importer.mipmapEnabled, false, v => importer.mipmapEnabled = v);
+        Set(importer.wrapMode, TextureWrapMode.Clamp, v => importer.wrapMode = v);
+        Set(importer.maxTextureSize, ShopMaxTextureSize, v => importer.maxTextureSize = v);
+        // Sin ajustes propios de Android: usa los de arriba (sin compresion).
+        var android = importer.GetPlatformTextureSettings("Android");
+        if (android.overridden)
+        {
+            android.overridden = false;
+            importer.SetPlatformTextureSettings(android);
+            changed = true;
+        }
+        if (changed)
+            importer.SaveAndReimport();
+
+        return AssetDatabase.LoadAssetAtPath<Sprite>(path) ??
+            throw new InvalidOperationException($"{path} no se importo como Sprite.");
     }
 
     private const string AlchemyOperation = "Integrar mesa de alquimia";

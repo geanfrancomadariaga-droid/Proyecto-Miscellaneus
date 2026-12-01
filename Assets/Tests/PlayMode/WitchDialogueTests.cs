@@ -141,4 +141,122 @@ public class WitchDialogueTests
 
         Assert.That(WitchDialogue.LinesFor(session)[0], Is.EqualTo(WitchDialogue.EntregaBases));
     }
+
+    // ---- Visitas (T15b) ----
+
+    // Todas las pistas posibles para la etapa: la ultima linea debe ser una de estas.
+    private static string[] HintsFor(int stage) => new[]
+    {
+        string.Format(WitchDialogue.PistaPreparado, stage), WitchDialogue.PistaFaltaFuegoOEscarcha,
+        WitchDialogue.PistaFaltaSavia, WitchDialogue.PistaElaborarDuelo1, WitchDialogue.PistaElaborarDuelo2,
+        WitchDialogue.PistaElaborarDuelo3
+    };
+
+    // Situaciones de inventario: vacio, cada ingrediente, todos, y preparado.
+    private static GameSessionData Situation(int stage, string situation)
+    {
+        var session = SessionAt(stage);
+        switch (situation)
+        {
+            case "Fuego": Give(session, PotionEffect.Fuego); break;
+            case "Escarcha": Give(session, PotionEffect.Escarcha); break;
+            case "Savia": Give(session, PotionEffect.Savia); break;
+            case "Todos":
+                Give(session, PotionEffect.Fuego);
+                Give(session, PotionEffect.Escarcha);
+                Give(session, PotionEffect.Savia);
+                break;
+            case "Preparado":
+                var formula = stage == 1 ? new PotionFormula(PotionBase.Bomba, PotionEffect.Fuego)
+                    : stage == 2 ? new PotionFormula(PotionBase.Vial, PotionEffect.Savia)
+                    : new PotionFormula(PotionBase.Bomba, PotionEffect.Escarcha, PotionModifier.Doble);
+                Assert.That(session.Progression.RecordCraft(formula), Is.True);
+                break;
+        }
+        return session;
+    }
+
+    private static readonly string[] Situations = { "Vacio", "Fuego", "Escarcha", "Savia", "Todos", "Preparado" };
+
+    [Test]
+    public void LastLine_IsAlwaysTheHint_AndOnlyTheLast([Values(1, 2, 3)] int stage,
+        [ValueSource(nameof(Situations))] string situation)
+    {
+        string[] lines = WitchDialogue.LinesFor(Situation(stage, situation));
+        string[] hints = HintsFor(stage);
+
+        Assert.That(hints, Does.Contain(lines[lines.Length - 1]));
+        for (int i = 0; i < lines.Length - 1; i++)
+            Assert.That(hints, Does.Not.Contain(lines[i]), $"La linea {i} no debe ser una pista.");
+    }
+
+    [Test]
+    public void LinesForVisit_FirstVisit_IsTheWholeDialogue([Values(1, 2, 3)] int stage)
+    {
+        var session = SessionAt(stage);
+
+        Assert.That(WitchDialogue.LinesForVisit(session), Is.EqualTo(WitchDialogue.LinesFor(session)));
+    }
+
+    [Test]
+    public void LinesForVisit_StageSeen_OnlyTheHint([Values(1, 2, 3)] int stage,
+        [ValueSource(nameof(Situations))] string situation)
+    {
+        var session = Situation(stage, situation);
+        session.MarkWitchStageSeen(stage);
+
+        Assert.That(WitchDialogue.LinesForVisit(session), Is.EqualTo(new[] { Hint(session) }));
+    }
+
+    [Test]
+    public void LinesForVisit_HintFollowsCurrentInventory()
+    {
+        var session = SessionAt(1);
+        session.MarkWitchStageSeen(1);
+        Assert.That(WitchDialogue.LinesForVisit(session), Is.EqualTo(new[] { WitchDialogue.PistaFaltaFuegoOEscarcha }));
+
+        Give(session, PotionEffect.Escarcha);
+
+        Assert.That(WitchDialogue.LinesForVisit(session), Is.EqualTo(new[] { WitchDialogue.PistaElaborarDuelo1 }));
+    }
+
+    [Test]
+    public void LinesForVisit_SeenOtherStage_StillWholeDialogue()
+    {
+        var session = SessionAt(2);
+        session.MarkWitchStageSeen(1);
+
+        Assert.That(WitchDialogue.LinesForVisit(session).Length, Is.EqualTo(3));
+    }
+
+    [Test]
+    public void LinesForVisit_NoSession_SilentLine()
+    {
+        Assert.That(WitchDialogue.LinesForVisit(null), Is.EqualTo(new[] { WitchDialogue.SinPartida }));
+    }
+
+    [Test]
+    public void LinesForVisit_DoesNotMarkStage()
+    {
+        var session = SessionAt(1);
+
+        WitchDialogue.LinesForVisit(session);
+
+        Assert.That(session.HasSeenWitchStage(1), Is.False);
+    }
+
+    // El dialogo usa rich text (<color>) para la parte aun no escrita: un "<" o ">" en un texto
+    // podria romper las etiquetas.
+    [Test]
+    public void Texts_HaveNoAngleBrackets()
+    {
+        var texts = typeof(WitchDialogue)
+            .GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)
+            .Where(f => f.IsLiteral && f.FieldType == typeof(string))
+            .Select(f => (string)f.GetRawConstantValue()).ToArray();
+
+        Assert.That(texts.Length, Is.GreaterThanOrEqualTo(13));
+        foreach (string text in texts)
+            Assert.That(text.IndexOfAny(new[] { '<', '>' }), Is.EqualTo(-1), text);
+    }
 }
