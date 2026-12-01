@@ -89,9 +89,18 @@ public class GameScenesSetupTests
             Assert.That(fitter.aspectMode, Is.EqualTo(AspectRatioFitter.AspectMode.EnvelopeParent));
             Assert.That(fitter.aspectRatio, Is.EqualTo(632f / 317f).Within(.001f));
         }
-        var fade = All<ShopBackdropFade>().Single();
-        Assert.That(FieldOf(fade, "blurred"), Is.SameAs(blurred));
-        Assert.That(FieldOf(fade, "shade"), Is.SameAs(shade));
+        // Entrada: el primer plano (bruja, globo y botones) empieza invisible y sin recibir toques.
+        var intro = All<ShopIntro>().Single();
+        var front = All<CanvasGroup>().Single();
+        Assert.That(front.name, Is.EqualTo("PrimerPlano"));
+        Assert.That(FieldOf(intro, "blurred"), Is.SameAs(blurred));
+        Assert.That(FieldOf(intro, "shade"), Is.SameAs(shade));
+        Assert.That(FieldOf(intro, "foreground"), Is.SameAs(front));
+        Assert.That(intro.IsFinished, Is.False);
+        Assert.That(front.alpha, Is.Zero);
+        Assert.That(front.interactable || front.blocksRaycasts, Is.False);
+        foreach (string name in new[] { "Bruja", "Cola", "Globo", "Diálogo", "Avance", "Volver al bosque", "Ir a la mesa" })
+            Assert.That(All<Transform>().Single(t => t.name == name).parent, Is.SameAs(front.transform), name);
 
         var witch = ImageNamed("Bruja");
         Assert.That(witch.sprite.name, Is.EqualTo("tilemap_packed_120"));
@@ -127,6 +136,8 @@ public class GameScenesSetupTests
         Assert.That(FieldOf(dialogue, "dialogueText"), Is.SameAs(dialogueText));
         Assert.That(FieldOf(dialogue, "advanceIndicator"), Is.SameAs(indicator));
         Assert.That(FieldOf(dialogue, "letterSound"), Is.Null, "El audio va en otra tarea.");
+        Assert.That(FieldOf(dialogue, "intro"), Is.SameAs(intro));
+        Assert.That(touch.transform.parent, Is.Not.SameAs(front.transform), "Fuera del primer plano: salta la entrada.");
 
         // Solo la zona de toque y los botones reciben toques.
         var receivers = All<Graphic>().Where(g => g.raycastTarget).Select(g => g.name).OrderBy(n => n).ToArray();
@@ -143,8 +154,8 @@ public class GameScenesSetupTests
         Assert.That(back.anchorMax.y, Is.EqualTo(table.anchorMax.y));
         Assert.That(back.anchorMax.x, Is.LessThanOrEqualTo(table.anchorMin.x), "VOLVER a la izquierda.");
         Assert.That(back.anchorMax.y, Is.LessThanOrEqualTo(balloon.rectTransform.anchorMin.y), "Debajo del globo.");
-        foreach (var button in new Transform[] { back, table })
-            Assert.That(button.GetSiblingIndex(), Is.GreaterThan(touch.transform.GetSiblingIndex()));
+        Assert.That(front.transform.GetSiblingIndex(), Is.GreaterThan(touch.transform.GetSiblingIndex()),
+            "El primer plano, con los botones, se dibuja encima de la zona de toque.");
         Assert.That(All<NewGameButton>(), Is.Empty);
     }
 
@@ -176,7 +187,9 @@ public class GameScenesSetupTests
         yield return Load("Assets/Scenes/Tienda.unity");
         var dialogue = All<WitchDialogueUI>().Single();
 
-        dialogue.Tap();
+        dialogue.Tap(); // salta la entrada y empieza a escribir
+        Assert.That(All<ShopIntro>().Single().IsFinished, Is.True);
+        dialogue.Tap(); // completa la primera linea
         Assert.That(TextNamed("Diálogo").text, Is.EqualTo(WitchDialogue.SaviaDesbloqueada));
         Assert.That(TextNamed("Avance").gameObject.activeSelf, Is.True);
         for (int i = 0; i < 4; i++) // pasa a 1, la completa, pasa a la pista y la completa
@@ -186,14 +199,21 @@ public class GameScenesSetupTests
         Assert.That(session.HasSeenWitchStage(2), Is.True);
     }
 
-    // Raycast real del EventSystem: un toque en un boton llega al boton; en el globo, a la zona de toque.
+    // Raycast real del EventSystem: durante la entrada los botones no reciben toques; despues,
+    // un toque en un boton llega al boton y en el globo o la bruja, a la zona de toque.
     [UnityTest]
-    public IEnumerator Tienda_Raycast_ButtonsWinOverTapZone()
+    public IEnumerator Tienda_Raycast_ButtonsBlockedDuringIntro_ThenWinOverTapZone()
     {
         yield return Load("Assets/Scenes/Tienda.unity");
         yield return null; // un frame para que el Canvas calcule posiciones
         var events = All<EventSystem>().Single();
+        var intro = All<ShopIntro>().Single();
 
+        Assert.That(intro.IsFinished, Is.False);
+        foreach (string name in new[] { "Volver al bosque", "Ir a la mesa" })
+            Assert.That(FirstHit(events, ImageNamed(name).rectTransform), Is.EqualTo("ZonaToque"), name);
+
+        intro.Skip();
         foreach (string name in new[] { "Volver al bosque", "Ir a la mesa" })
             Assert.That(FirstHit(events, ImageNamed(name).rectTransform), Is.EqualTo(name));
         Assert.That(FirstHit(events, ImageNamed("Globo").rectTransform), Is.EqualTo("ZonaToque"));

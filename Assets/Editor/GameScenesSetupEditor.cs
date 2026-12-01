@@ -202,12 +202,17 @@ public static class GameScenesSetupEditor
     private static readonly Color BalloonColor = new Color(.086f, .059f, .122f, .92f);
     private const float TailSize = 28f;
 
-    // Orden de dibujo de la Tienda (de atras hacia delante). Los botones van despues de
-    // ZonaToque para que sus toques no lleguen al dialogo.
+    // Orden de dibujo de la Tienda (de atras hacia delante). ZonaToque queda fuera del primer
+    // plano para recibir el toque que salta la entrada; los botones van despues (dentro del
+    // primer plano) para que sus toques no lleguen al dialogo.
+    private const string ForegroundName = "PrimerPlano";
     private static readonly string[] TiendaOrder =
     {
-        "Fondo", "FondoNitido", "FondoDifuminado", "Sombra", "Bruja", "Cola", "Globo", "Diálogo", "Avance",
-        "ZonaToque", "Volver al bosque", "Ir a la mesa"
+        "Fondo", "FondoNitido", "FondoDifuminado", "Sombra", "ZonaToque", ForegroundName
+    };
+    private static readonly string[] ForegroundOrder =
+    {
+        "Bruja", "Cola", "Globo", "Diálogo", "Avance", "Volver al bosque", "Ir a la mesa"
     };
 
     // Tienda estilo novela visual: fondo que se difumina, la bruja grande a la izquierda,
@@ -237,12 +242,29 @@ public static class GameScenesSetupEditor
         shade.sprite = null;
         shade.color = new Color(0f, 0f, 0f, 0f);
         shade.raycastTarget = false;
-        var fade = Ensure<ShopBackdropFade>(canvas);
-        Link(fade, "blurred", blurred);
-        Link(fade, "shade", shade);
+
+        // Primer plano: bruja, globo y botones en un CanvasGroup que la entrada hace aparecer.
+        // Empieza invisible y sin recibir toques. Los objetos de la version anterior estaban
+        // directamente en el Canvas: se mueven dentro (mismas anclas, porque ocupa toda la pantalla).
+        var front = Rect(canvas, ForegroundName);
+        Layout(front, 0, 0, 1, 1);
+        foreach (string name in ForegroundOrder)
+        {
+            var old = canvas.transform.Find(name);
+            if (old != null) old.SetParent(front.transform, false);
+        }
+        var group = Ensure<CanvasGroup>(front);
+        group.alpha = 0f;
+        group.interactable = false;
+        group.blocksRaycasts = false;
+
+        var intro = Ensure<ShopIntro>(canvas);
+        Link(intro, "blurred", blurred);
+        Link(intro, "shade", shade);
+        Link(intro, "foreground", group);
 
         // Bruja: tamano fijo, a la izquierda y centrada en vertical.
-        var witch = Rect(canvas, "Bruja");
+        var witch = Rect(front, "Bruja");
         var witchRect = Require<RectTransform>(witch);
         witchRect.anchorMin = witchRect.anchorMax = new Vector2(.21f, .50f);
         witchRect.pivot = new Vector2(.5f, .5f);
@@ -257,12 +279,12 @@ public static class GameScenesSetupEditor
 
         // Globo oscuro y su "cola": un cuadrado girado 45 grados del mismo color, medio
         // escondido detras del borde izquierdo del globo, asoma como un triangulo hacia la bruja.
-        var balloon = Ensure<Image>(Rect(canvas, "Globo"));
+        var balloon = Ensure<Image>(Rect(front, "Globo"));
         Layout(balloon.gameObject, .42f, .36f, .96f, .90f);
         balloon.sprite = null;
         balloon.color = BalloonColor;
         balloon.raycastTarget = false;
-        var tail = Ensure<Image>(Rect(canvas, "Cola"));
+        var tail = Ensure<Image>(Rect(front, "Cola"));
         var tailRect = tail.rectTransform;
         tailRect.anchorMin = tailRect.anchorMax = new Vector2(.42f, .74f);
         tailRect.pivot = new Vector2(.5f, .5f);
@@ -274,11 +296,11 @@ public static class GameScenesSetupEditor
         tail.raycastTarget = false;
 
         // Texto del dialogo dentro del globo. Rich text: la parte aun no escrita va transparente.
-        var dialogueText = NewLabel(canvas, "Diálogo", WitchDialogue.SinPartida, 24, .45f, .46f, .93f, .86f);
+        var dialogueText = NewLabel(front, "Diálogo", WitchDialogue.SinPartida, 24, .45f, .46f, .93f, .86f);
         dialogueText.alignment = TextAnchor.UpperLeft;
         dialogueText.supportRichText = true;
         // Indicador de avance en la esquina inferior derecha del globo; parpadea y no recibe toques.
-        var indicator = NewLabel(canvas, "Avance", ">>", 20, .87f, .37f, .95f, .45f);
+        var indicator = NewLabel(front, "Avance", ">>", 20, .87f, .37f, .95f, .45f);
         indicator.alignment = TextAnchor.LowerRight;
         indicator.gameObject.SetActive(false);
 
@@ -291,16 +313,24 @@ public static class GameScenesSetupEditor
         var dialogue = Ensure<WitchDialogueUI>(touch.gameObject);
         Link(dialogue, "dialogueText", dialogueText);
         Link(dialogue, "advanceIndicator", indicator);
+        // El dialogo espera a que termine la entrada; un toque durante la entrada la salta.
+        Link(dialogue, "intro", intro);
 
-        NavigationTo(canvas, navigator, "Volver al bosque", "VOLVER AL BOSQUE", GameScene.Bosque,
+        NavigationTo(front, navigator, "Volver al bosque", "VOLVER AL BOSQUE", GameScene.Bosque,
             .42f, .14f, .68f, .30f);
-        NavigationTo(canvas, navigator, "Ir a la mesa", "IR A LA MESA DE ALQUIMIA", GameScene.Alquimia,
+        NavigationTo(front, navigator, "Ir a la mesa", "IR A LA MESA DE ALQUIMIA", GameScene.Alquimia,
             .70f, .14f, .96f, .30f);
 
-        for (int i = 0; i < TiendaOrder.Length; i++)
+        SetOrder(canvas, TiendaOrder);
+        SetOrder(front, ForegroundOrder);
+    }
+
+    private static void SetOrder(GameObject parent, string[] order)
+    {
+        for (int i = 0; i < order.Length; i++)
         {
-            var child = canvas.transform.Find(TiendaOrder[i]) ??
-                throw new InvalidOperationException($"Falta {TiendaOrder[i]} en la Tienda.");
+            var child = parent.transform.Find(order[i]) ??
+                throw new InvalidOperationException($"Falta {order[i]} en {parent.name}.");
             child.SetSiblingIndex(i);
         }
     }

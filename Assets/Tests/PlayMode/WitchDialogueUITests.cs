@@ -65,6 +65,110 @@ public class WitchDialogueUITests
 
     private bool IndicatorShown => indicator.gameObject.activeSelf;
 
+    private const float Step = 1f / 60f;
+
+    // Simula frames normales de 1/60 s (Advance limita cada paso a 1/30 s).
+    private void Run(float seconds)
+    {
+        for (float t = 0f; t < seconds - .0001f; t += Step)
+            ui.Advance(Step);
+    }
+
+    // Entrada de la Tienda con sus referencias; el dialogo la espera.
+    private ShopIntro AddIntro()
+    {
+        var front = new GameObject("PrimerPlano", typeof(RectTransform), typeof(CanvasGroup));
+        front.transform.SetParent(canvasObject.transform, false);
+        var intro = canvasObject.AddComponent<ShopIntro>();
+        SetIntro(intro, "blurred", NewImage("FondoDifuminado"));
+        SetIntro(intro, "shade", NewImage("Sombra"));
+        SetIntro(intro, "foreground", front.GetComponent<CanvasGroup>());
+        Set("intro", intro);
+        return intro;
+    }
+
+    private Image NewImage(string name)
+    {
+        var go = new GameObject(name, typeof(RectTransform), typeof(Image));
+        go.transform.SetParent(canvasObject.transform, false);
+        return go.GetComponent<Image>();
+    }
+
+    private static void SetIntro(ShopIntro intro, string field, object value) =>
+        typeof(ShopIntro).GetField(field, Private).SetValue(intro, value);
+
+    // Frames con la entrada y el dialogo, en ese orden.
+    private void RunBoth(ShopIntro intro, float seconds)
+    {
+        for (float t = 0f; t < seconds - .0001f; t += Step)
+        {
+            intro.Advance(Step);
+            ui.Advance(Step);
+        }
+    }
+
+    private static string Hidden(string line) => "<color=#00000000>" + line + "</color>";
+
+    [Test]
+    public void WithIntro_LineWaitsHidden_AndTypesOnlyAfterIntro()
+    {
+        var intro = AddIntro();
+        string[] lines = StartWithStage1Session();
+
+        RunBoth(intro, 1.8f); // la entrada dura 1,0 + 0,6 + 0,3 = 1,9 s
+        Assert.That(intro.IsFinished, Is.False);
+        Assert.That(text.text, Is.EqualTo(Hidden(lines[0])), "Nada escrito durante la entrada.");
+        Assert.That(IndicatorShown, Is.False);
+
+        RunBoth(intro, .2f);
+        Assert.That(intro.IsFinished, Is.True);
+        RunBoth(intro, .26f);
+        Assert.That(text.text, Does.StartWith(lines[0].Substring(0, 5)), "Ya escribe tras la entrada.");
+        Assert.That(ui.LineComplete, Is.False);
+    }
+
+    [Test]
+    public void TapDuringIntro_SkipsIt_AndStartsTypingWithoutCompleting()
+    {
+        var intro = AddIntro();
+        string[] lines = StartWithStage1Session();
+        RunBoth(intro, .5f);
+
+        Tap();
+
+        Assert.That(intro.IsFinished, Is.True, "El toque salta la entrada.");
+        Assert.That(ui.CurrentIndex, Is.Zero);
+        Assert.That(ui.LineComplete, Is.False, "Ese toque no completa la linea.");
+        Assert.That(text.text, Is.EqualTo(Hidden(lines[0])), "Empieza a escribir desde cero.");
+
+        Run(.26f);
+        Assert.That(text.text, Does.StartWith(lines[0].Substring(0, 10) + "<color=#00000000>"));
+    }
+
+    [Test]
+    public void HugeStep_TypesAtMostMaxStep()
+    {
+        string[] lines = StartWithStage1Session();
+
+        ui.Advance(5f); // por ejemplo, el frame de carga: 1/30 s a 40 letras/s = 1 letra
+
+        Assert.That(text.text, Is.EqualTo(lines[0].Substring(0, 1) + Hidden(lines[0].Substring(1))));
+    }
+
+    [Test]
+    public void DisabledIntro_DoesNotBlockTheDialogue()
+    {
+        var intro = AddIntro();
+        SetIntro(intro, "foreground", null);
+        LogAssert.Expect(LogType.Error, "ShopIntro: asigna Blurred, Shade y Foreground en el Inspector. " +
+            "El componente se desactivara.");
+        string[] lines = StartWithStage1Session();
+
+        Run(.26f);
+
+        Assert.That(text.text, Does.StartWith(lines[0].Substring(0, 5)));
+    }
+
     [Test]
     public void Enable_StartsTypingFirstLine_WithHiddenRest()
     {
@@ -82,12 +186,12 @@ public class WitchDialogueUITests
     {
         string[] lines = StartWithStage1Session();
 
-        ui.Advance(.25f); // 10 letras a 40 por segundo
+        Run(.26f); // 10 letras a 40 por segundo
 
         Assert.That(text.text, Does.StartWith(lines[0].Substring(0, 10) + "<color=#00000000>"));
         Assert.That(text.text, Does.EndWith(lines[0].Substring(10) + "</color>"));
 
-        ui.Advance(100f);
+        Run(10f);
         Assert.That(text.text, Is.EqualTo(lines[0]));
         Assert.That(ui.LineComplete, Is.True);
     }
@@ -137,7 +241,7 @@ public class WitchDialogueUITests
         Tap();
         Assert.That(IndicatorShown, Is.False, "Nueva linea a medias.");
 
-        ui.Advance(100f);
+        Run(10f);
         Assert.That(IndicatorShown, Is.True, "Completa por tiempo y quedan mas.");
 
         Tap();
@@ -154,10 +258,10 @@ public class WitchDialogueUITests
         Tap();
         Assert.That(indicator.enabled, Is.True, "Empieza visible.");
 
-        ui.Advance(.5f); // intervalo de parpadeo por defecto: 0,4 s
+        Run(.5f); // intervalo de parpadeo por defecto: 0,4 s
         Assert.That(indicator.enabled, Is.False);
 
-        ui.Advance(.4f);
+        Run(.4f);
         Assert.That(indicator.enabled, Is.True);
         Assert.That(IndicatorShown, Is.True, "Parpadear no lo oculta del todo.");
     }
