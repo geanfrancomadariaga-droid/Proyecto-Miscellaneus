@@ -71,14 +71,51 @@ public class GameScenesSetupTests
         yield return Load("Assets/Scenes/Tienda.unity");
         SceneNavigator navigator = AssertSharedSetup();
 
-        Assert.That(Texts().Any(t => t.text == "La bruja te observa en silencio."), Is.True);
-        Assert.That(All<Image>().Any(i => i.name == "Bruja"), Is.True);
+        // Sin partida: una sola linea y sin SIGUIENTE ni OMITIR.
+        Assert.That(TextNamed("Diálogo").text, Is.EqualTo(WitchDialogue.SinPartida));
+        var witch = All<Image>().Single(i => i.name == "Bruja");
+        Assert.That(witch.sprite, Is.Not.Null);
+        Assert.That(witch.sprite.name, Is.EqualTo("tilemap_packed_120"));
+        Assert.That(witch.sprite.texture.filterMode, Is.EqualTo(FilterMode.Point));
+        Assert.That(witch.preserveAspect, Is.True);
+        Assert.That(witch.color, Is.EqualTo(Color.white));
+        Assert.That(witch.rectTransform.sizeDelta, Is.EqualTo(new Vector2(256f, 256f)), "16 veces el sprite de 16 px.");
+
+        var dialogue = All<WitchDialogueUI>().Single();
+        Assert.That(dialogue.isActiveAndEnabled, Is.True);
+        var next = All<Button>().Single(b => b.name == "Siguiente");
+        var skip = All<Button>().Single(b => b.name == "Omitir");
+        Assert.That(Caption(next), Is.EqualTo("SIGUIENTE"));
+        Assert.That(Caption(skip), Is.EqualTo("OMITIR"));
+        Assert.That(FieldOf(dialogue, "nextButton"), Is.SameAs(next));
+        Assert.That(FieldOf(dialogue, "skipButton"), Is.SameAs(skip));
+        Assert.That(FieldOf(dialogue, "dialogueText"), Is.SameAs(TextNamed("Diálogo")));
+        Assert.That(next.gameObject.activeSelf || skip.gameObject.activeSelf, Is.False);
+
         var buttons = All<NavigationButton>();
         Assert.That(buttons.Length, Is.EqualTo(2));
         AssertButton(buttons, GameScene.Alquimia, "IR A LA MESA DE ALQUIMIA", navigator);
         AssertButton(buttons, GameScene.Bosque, "VOLVER AL BOSQUE", navigator);
         Assert.That(All<NewGameButton>(), Is.Empty);
     }
+
+    [UnityTest]
+    public IEnumerator Tienda_WithStage2Session_StartsWithSapAndSkipsToHint()
+    {
+        GameSessionData session = GameSession.StartNew();
+        session.Progression.RecordVictory(1);
+        session.CurrentDuel = 2;
+
+        yield return Load("Assets/Scenes/Tienda.unity");
+
+        Assert.That(TextNamed("Diálogo").text, Is.EqualTo(WitchDialogue.SaviaDesbloqueada));
+        All<Button>().Single(b => b.name == "Omitir").onClick.Invoke();
+        Assert.That(TextNamed("Diálogo").text, Is.EqualTo(WitchDialogue.PistaFaltaSavia));
+    }
+
+    private static object FieldOf(Component owner, string field) => owner.GetType()
+        .GetField(field, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+        .GetValue(owner);
 
     [UnityTest]
     public IEnumerator Alquimia_HasTitleAndReturnToTienda()

@@ -71,20 +71,7 @@ public static class GameScenesSetupEditor
             Link(Ensure<NewGameButton>(play.gameObject), "navigator", navigator);
         });
 
-        BuildScene(GameScene.Tienda, sample, templateCanvas, templateEvents, templateCamera, (canvas, navigator) =>
-        {
-            // Espacio reservado para la bruja: un rectangulo, sin arte nuevo.
-            var witch = Rect(canvas, "Bruja");
-            Layout(witch, .08f, .30f, .38f, .85f);
-            var witchImage = Ensure<Image>(witch);
-            witchImage.color = ButtonColor;
-            witchImage.raycastTarget = false;
-            NewLabel(canvas, "Diálogo", "La bruja te observa en silencio.", 24, .42f, .55f, .95f, .80f);
-            NavigationTo(canvas, navigator, "Ir a la mesa", "IR A LA MESA DE ALQUIMIA", GameScene.Alquimia,
-                .45f, .30f, .93f, .45f);
-            NavigationTo(canvas, navigator, "Volver al bosque", "VOLVER AL BOSQUE", GameScene.Bosque,
-                .45f, .10f, .93f, .25f);
-        });
+        BuildScene(GameScene.Tienda, sample, templateCanvas, templateEvents, templateCamera, TiendaContent);
 
         BuildScene(GameScene.Alquimia, sample, templateCanvas, templateEvents, templateCamera,
             (canvas, navigator) => AlchemyContent(sample, canvas, navigator));
@@ -152,6 +139,89 @@ public static class GameScenesSetupEditor
         var retry = NewButton(canvas, "Reintentar", "REINTENTAR", .20f, .15f, .48f, .30f);
         Link(Ensure<NewGameButton>(retry.gameObject), "navigator", navigator);
         NavigationTo(canvas, navigator, "Menú", "MENÚ", GameScene.MainMenu, .52f, .15f, .80f, .30f);
+    }
+
+    private const string WitchOperation = "Integrar diálogo de la bruja";
+    private const string TilesetPath = "Assets/Art/ThirdParty/Kenney_MonochromeRPG/tilemap_packed.png";
+    // Personaje con sombrero del tileset de Kenney (16x16 px, filtro Point en la importacion).
+    private const string WitchSpriteName = "tilemap_packed_120";
+    // 16 veces el sprite: escalado entero exacto a la resolucion de referencia (960x540).
+    private const float WitchSize = 256f;
+
+    [MenuItem("Tools/Miscellaneus/Integrar diálogo de la bruja")]
+    public static void IntegrateWitchDialogue()
+    {
+        if (EditorApplication.isPlayingOrWillChangePlaymode || PrefabStageUtility.GetCurrentPrefabStage() != null)
+        {
+            Debug.LogError("Sal de Play y del modo Prefab antes de integrar el diálogo de la bruja.");
+            return;
+        }
+        if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+            return;
+
+        string previous = SceneManager.GetActiveScene().path;
+        try
+        {
+            BuildTiendaOnly();
+            Debug.Log($"{WitchOperation}: Tienda guardada.");
+        }
+        catch (Exception e)
+        {
+            Debug.LogError($"{WitchOperation}: {e.Message}");
+        }
+        finally
+        {
+            if (!string.IsNullOrEmpty(previous))
+                EditorSceneManager.OpenScene(previous, OpenSceneMode.Single);
+        }
+    }
+
+    /// <summary>Entrada para -executeMethod. Lanza si falla para que Unity salga con error.</summary>
+    public static void IntegrateWitchDialogueInBatch()
+    {
+        BuildTiendaOnly();
+        Debug.Log($"{WitchOperation}: {PathOf(GameScene.Tienda)} guardada.");
+    }
+
+    // Solo abre y guarda la Tienda: no toca MainMenu, Alquimia, Resultado ni la Scene List.
+    // SampleScene se abre solo para leer las plantillas y nunca se guarda.
+    private static void BuildTiendaOnly()
+    {
+        Scene sample = EditorSceneManager.OpenScene(SamplePath, OpenSceneMode.Single);
+        BuildScene(GameScene.Tienda, sample, Root(sample, "Canvas"), Root(sample, "EventSystem"),
+            Root(sample, "Main Camera"), TiendaContent);
+    }
+
+    // Tienda estilo novela visual: la bruja, su dialogo segun el progreso y los dos viajes.
+    private static void TiendaContent(GameObject canvas, SceneNavigator navigator)
+    {
+        var witchSprite = AssetDatabase.LoadAllAssetsAtPath(TilesetPath).OfType<Sprite>()
+            .SingleOrDefault(s => s.name == WitchSpriteName) ??
+            throw new InvalidOperationException($"Falta el sprite {WitchSpriteName} en {TilesetPath}.");
+
+        // Tamano fijo centrado en la zona izquierda (antes un rectangulo gris estirado).
+        var witch = Rect(canvas, "Bruja");
+        var witchRect = Require<RectTransform>(witch);
+        witchRect.anchorMin = witchRect.anchorMax = new Vector2(.23f, .575f);
+        witchRect.pivot = new Vector2(.5f, .5f);
+        witchRect.sizeDelta = new Vector2(WitchSize, WitchSize);
+        witchRect.anchoredPosition = Vector2.zero;
+        var witchImage = Ensure<Image>(witch);
+        witchImage.sprite = witchSprite;
+        witchImage.color = Color.white;
+        witchImage.preserveAspect = true;
+        witchImage.raycastTarget = false;
+
+        var dialogue = Ensure<WitchDialogueUI>(canvas);
+        Link(dialogue, "dialogueText",
+            NewLabel(canvas, "Diálogo", WitchDialogue.SinPartida, 24, .42f, .60f, .95f, .88f));
+        Link(dialogue, "nextButton", NewButton(canvas, "Siguiente", "SIGUIENTE", .42f, .48f, .67f, .57f));
+        Link(dialogue, "skipButton", NewButton(canvas, "Omitir", "OMITIR", .70f, .48f, .95f, .57f));
+
+        NavigationTo(canvas, navigator, "Ir a la mesa", "IR A LA MESA DE ALQUIMIA", GameScene.Alquimia,
+            .45f, .30f, .93f, .45f);
+        NavigationTo(canvas, navigator, "Volver al bosque", "VOLVER AL BOSQUE", GameScene.Bosque,
+            .45f, .10f, .93f, .25f);
     }
 
     private const string AlchemyOperation = "Integrar mesa de alquimia";
