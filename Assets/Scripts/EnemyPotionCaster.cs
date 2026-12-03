@@ -24,6 +24,8 @@ public sealed class EnemyPotionCaster : MonoBehaviour
     [SerializeField] private Color projectileColor = Color.white;
     [SerializeField, Min(0.01f)] private float projectileScale = .25f;
     [SerializeField] private Color fireColor = new Color(1f, .45f, .1f);
+    [Tooltip("Azul cian: claramente distinto del Fuego.")]
+    [SerializeField] private Color frostColor = new Color(.2f, .9f, 1f);
     [Tooltip("Orden dentro de la Sorting Layer del SpriteRenderer del rival.")]
     [SerializeField] private int sortingOrder = 15;
 
@@ -36,8 +38,14 @@ public sealed class EnemyPotionCaster : MonoBehaviour
     private readonly List<Collider2D> hits = new List<Collider2D>();
     private EnemyCombatState combatState;
     private Health health;
-    private float cooldownRemaining;
+    private float cooldownRemaining, frostCooldownRemaining;
     private Vector2 launchOrigin;
+    // Efectos del jugador: se buscan una vez por referencia (Escarcha y "ya ralentizado").
+    private Health cachedPlayerHealth;
+    private PotionCombatEffects playerEffects;
+
+    // Bomba de Escarcha: el mismo efecto que la del jugador (ralentiza, sin dano).
+    private static readonly PotionFormula FrostBomb = new PotionFormula(PotionBase.Bomba, PotionEffect.Escarcha);
     private GameObject marker, projectile;
     private SpriteRenderer markerRenderer, projectileRenderer;
 
@@ -47,6 +55,10 @@ public sealed class EnemyPotionCaster : MonoBehaviour
     public EnemyDuelSettings Settings => settings;
     public EnemyThrowCycle.Stage Stage => cycle.Current;
     public float CooldownRemaining => cooldownRemaining;
+    public float FrostCooldownRemaining => frostCooldownRemaining;
+    /// <summary>Pocion del lanzamiento en marcha (Fuego o Escarcha).</summary>
+    public PotionEffect CurrentEffect => cycle.Effect;
+    public Color MarkerColor => markerRenderer != null ? markerRenderer.color : Color.clear;
     public bool MarkerVisible => marker != null && marker.activeSelf;
     public float MarkerAlpha => markerRenderer != null ? markerRenderer.color.a : 0f;
     public Vector2 MarkerPosition => marker != null ? (Vector2)marker.transform.position : Vector2.zero;
@@ -84,6 +96,12 @@ public sealed class EnemyPotionCaster : MonoBehaviour
 
         seconds = Mathf.Max(0f, seconds);
         cooldownRemaining = Mathf.Max(0f, cooldownRemaining - seconds);
+        frostCooldownRemaining = Mathf.Max(0f, frostCooldownRemaining - seconds);
+        if (cachedPlayerHealth != playerHealth)
+        {
+            cachedPlayerHealth = playerHealth;
+            playerEffects = playerHealth.GetComponent<PotionCombatEffects>();
+        }
         Vector2 playerPosition = player.position;
         float distance = Vector2.Distance(transform.position, playerPosition);
         bool inRange = outerRange.Update(distance, settings.outerRadius, settings.outerExitMargin);
@@ -99,11 +117,16 @@ public sealed class EnemyPotionCaster : MonoBehaviour
             PlayerInOuterRange = inRange,
             Busy = cycle.Current != EnemyThrowCycle.Stage.Idle,
             SharedCooldownRemaining = cooldownRemaining,
-            PreparationSeconds = settings.PreparationSeconds
+            PreparationSeconds = settings.PreparationSeconds,
+            // Sin PotionCombatEffects en el jugador la Escarcha no tendria efecto: no se elige.
+            FrostAvailable = settings.frostEnabled && playerEffects != null,
+            FrostCooldownRemaining = frostCooldownRemaining,
+            PlayerSlowed = playerEffects != null && playerEffects.IsSlowed
         };
-        if (EnemyPotionDecision.Decide(context) == EnemyPotionAction.Fuego)
-            cycle.Begin(PotionEffect.Fuego, playerPosition, settings.trackingSeconds,
-                settings.warningSeconds, settings.flightSeconds);
+        EnemyPotionAction action = EnemyPotionDecision.Decide(context);
+        if (action != EnemyPotionAction.Ninguna)
+            cycle.Begin(action == EnemyPotionAction.Escarcha ? PotionEffect.Escarcha : PotionEffect.Fuego,
+                playerPosition, settings.trackingSeconds, settings.warningSeconds, settings.flightSeconds);
 
         cycle.Follow(playerPosition);
         cycle.Advance(seconds);
@@ -123,8 +146,10 @@ public sealed class EnemyPotionCaster : MonoBehaviour
 
     private void OnLaunched()
     {
-        // El cooldown cuenta de un lanzamiento al siguiente.
+        // Los cooldowns cuentan de un lanzamiento al siguiente. El compartido, con las dos.
         cooldownRemaining = Mathf.Max(0f, settings.sharedCooldown);
+        if (cycle.Effect == PotionEffect.Escarcha)
+            frostCooldownRemaining = Mathf.Max(0f, settings.frostCooldown);
         launchOrigin = transform.position;
     }
 
@@ -137,9 +162,13 @@ public sealed class EnemyPotionCaster : MonoBehaviour
 
         // Un solo impacto: solo si el jugador sigue dentro del area. Si salio, lo esquivo.
         Physics2D.SyncTransforms();
-        if (cycle.Effect == PotionEffect.Fuego &&
-            PotionAreaHit.Touches(playerHealth, cycle.Target, settings.areaRadius, hits))
+        if (!PotionAreaHit.Touches(playerHealth, cycle.Target, settings.areaRadius, hits))
+            return;
+        if (cycle.Effect == PotionEffect.Fuego)
             playerHealth.TakeDamage(Mathf.Max(1, settings.fireDamage));
+        else if (cycle.Effect == PotionEffect.Escarcha && playerEffects != null)
+            // Sin dano: ralentiza (la proteccion del Vial de Escarcha lo bloquea).
+            playerEffects.Apply(FrostBomb, true);
     }
 
     /// <summary>Cancela todo, tambien un proyectil en vuelo, y oculta el marcador.</summary>
@@ -162,7 +191,8 @@ public sealed class EnemyPotionCaster : MonoBehaviour
 
         CreateVisualsIfNeeded();
         bool locked = cycle.Current != EnemyThrowCycle.Stage.Tracking;
-        Color color = fireColor;
+        bool frost = cycle.Effect == PotionEffect.Escarcha;
+        Color color = frost ? frostColor : fireColor;
         color.a = locked ? LockedAlpha : TrackingAlpha;
         markerRenderer.sprite = locked ? solidRing : dashedRing;
         markerRenderer.color = color;
@@ -176,6 +206,8 @@ public sealed class EnemyPotionCaster : MonoBehaviour
         {
             Vector2 position = Vector2.Lerp(launchOrigin, cycle.Target, cycle.FlightProgress);
             projectile.transform.position = new Vector3(position.x, position.y, transform.position.z);
+            // El proyectil de Escarcha se tine de cian; el de Fuego conserva el color de la bomba.
+            projectileRenderer.color = frost ? frostColor : projectileColor;
         }
         projectile.SetActive(flying);
     }

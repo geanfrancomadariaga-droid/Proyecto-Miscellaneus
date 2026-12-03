@@ -51,6 +51,74 @@ public class EnemyPotionDecisionTests
 
         Assert.That(EnemyPotionDecision.Decide(context), Is.EqualTo(expected));
     }
+
+    // ---- Escarcha (T21b) ----
+
+    private static EnemyPotionContext FrostReady()
+    {
+        var context = Ready();
+        context.FrostAvailable = true;
+        return context;
+    }
+
+    [Test]
+    public void FrostAvailable_PlayerNotSlowed_FrostCooldownDone_ThrowsFrost()
+    {
+        Assert.That(EnemyPotionDecision.Decide(FrostReady()), Is.EqualTo(EnemyPotionAction.Escarcha));
+    }
+
+    [Test]
+    public void PlayerAlreadySlowed_ThrowsFire()
+    {
+        var context = FrostReady();
+        context.PlayerSlowed = true;
+
+        Assert.That(EnemyPotionDecision.Decide(context), Is.EqualTo(EnemyPotionAction.Fuego));
+    }
+
+    [TestCase(.91f, EnemyPotionAction.Fuego)]
+    [TestCase(.9f, EnemyPotionAction.Escarcha)]
+    public void FrostOwnCooldown_FallsBackToFire(float frostRemaining, EnemyPotionAction expected)
+    {
+        var context = FrostReady();
+        context.FrostCooldownRemaining = frostRemaining;
+
+        Assert.That(EnemyPotionDecision.Decide(context), Is.EqualTo(expected));
+    }
+
+    [Test]
+    public void FrostNotAvailable_Duel1_ThrowsFire()
+    {
+        Assert.That(EnemyPotionDecision.Decide(Ready()), Is.EqualTo(EnemyPotionAction.Fuego));
+    }
+
+    [Test]
+    public void SharedCooldown_BlocksFrostToo()
+    {
+        var context = FrostReady();
+        context.SharedCooldownRemaining = 2f;
+
+        Assert.That(EnemyPotionDecision.Decide(context), Is.EqualTo(EnemyPotionAction.Ninguna));
+    }
+
+    [TestCase(EnemyCombatState.Mode.DueloCercano)]
+    [TestCase(EnemyCombatState.Mode.PersecucionFrenetica)]
+    public void FrostNeverOutsidePotionMode(EnemyCombatState.Mode mode)
+    {
+        var context = FrostReady();
+        context.Mode = mode;
+
+        Assert.That(EnemyPotionDecision.Decide(context), Is.EqualTo(EnemyPotionAction.Ninguna));
+    }
+
+    [Test]
+    public void Busy_NoFrostEither()
+    {
+        var context = FrostReady();
+        context.Busy = true;
+
+        Assert.That(EnemyPotionDecision.Decide(context), Is.EqualTo(EnemyPotionAction.Ninguna));
+    }
 }
 
 [Category("Unit")]
@@ -84,12 +152,17 @@ public class RangeWithHysteresisTests
 [Category("Unit")]
 public class EnemyDuelSettingsTests
 {
-    [TestCase(1, .6f, .55f, 2.5f)]
-    [TestCase(2, .5f, .65f, 2.2f)]
-    [TestCase(3, .4f, .7f, 2.0f)]
-    public void ForDuel_MatchesGddTable(int duel, float warning, float area, float cooldown)
+    [TestCase(1, .6f, .55f, 2.5f, false, 5f)]
+    [TestCase(2, .5f, .65f, 2.2f, true, 5f)]
+    [TestCase(3, .4f, .7f, 2.0f, true, 4.5f)]
+    public void ForDuel_MatchesGddTable(int duel, float warning, float area, float cooldown,
+        bool frost, float frostCooldown)
     {
         var settings = EnemyDuelSettings.ForDuel(duel);
+
+        Assert.That(settings.frostEnabled, Is.EqualTo(frost), "Duelo 1 solo Fuego.");
+        if (frost)
+            Assert.That(settings.frostCooldown, Is.EqualTo(frostCooldown));
 
         Assert.That(settings.warningSeconds, Is.EqualTo(warning));
         Assert.That(settings.areaRadius, Is.EqualTo(area));

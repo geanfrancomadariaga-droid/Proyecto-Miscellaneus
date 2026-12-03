@@ -16,6 +16,8 @@ public sealed class PotionCombatEffects : MonoBehaviour
     public bool HasFire => timers.HasFire(Time.timeAsDouble);
     public bool IsProtected => timers.IsProtected(Time.timeAsDouble);
     public float SpeedFactor => timers.SpeedFactor(Time.timeAsDouble);
+    /// <summary>Ralentizado por Escarcha ahora mismo.</summary>
+    public bool IsSlowed => SpeedFactor < 1f;
     public int VisibleHealing => Time.timeAsDouble < showHealingUntil ? lastHealing : -1;
     public int MeleeDamage(int baseDamage) => timers.MeleeDamage(baseDamage, Time.timeAsDouble);
 

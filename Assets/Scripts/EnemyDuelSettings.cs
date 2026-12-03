@@ -24,6 +24,10 @@ public sealed class EnemyDuelSettings
     [Min(0f)] public float sharedCooldown = 2.5f;
     [Tooltip("Dano del Fuego: el mismo que el golpe cercano del rival.")]
     [Min(1)] public int fireDamage = 10;
+    [Tooltip("El rival puede lanzar Escarcha (duelos 2 y 3).")]
+    public bool frostEnabled;
+    [Tooltip("Cooldown propio de la Escarcha, de un lanzamiento de Escarcha al siguiente.")]
+    [Min(0f)] public float frostCooldown = 5f;
 
     /// <summary>Tiempo desde que empieza a preparar hasta que lanza.</summary>
     public float PreparationSeconds => Mathf.Max(0f, trackingSeconds) + Mathf.Max(0f, warningSeconds);
@@ -36,7 +40,10 @@ public sealed class EnemyDuelSettings
         {
             warningSeconds = new[] { .6f, .5f, .4f }[index],
             areaRadius = new[] { .55f, .65f, .7f }[index],
-            sharedCooldown = new[] { 2.5f, 2.2f, 2.0f }[index]
+            sharedCooldown = new[] { 2.5f, 2.2f, 2.0f }[index],
+            // Duelo 1: solo Fuego. Duelo 2: Fuego y Escarcha. Duelo 3: ademas Savia (T21c).
+            frostEnabled = index >= 1,
+            frostCooldown = new[] { 5f, 5f, 4.5f }[index]
         };
     }
 }

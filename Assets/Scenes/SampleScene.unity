@@ -857,10 +857,13 @@ MonoBehaviour:
     areaRadius: 0.65
     sharedCooldown: 2.2
     fireDamage: 10
+    frostEnabled: 1
+    frostCooldown: 5
   projectileSprite: {fileID: 7482667652216324306, guid: 311925a002f4447b3a28927169b83ea6, type: 3}
   projectileColor: {r: 0.745283, g: 0.745283, b: 0.745283, a: 1}
   projectileScale: 0.25
   fireColor: {r: 1, g: 0.45, b: 0.1, a: 1}
+  frostColor: {r: 0.2, g: 0.9, b: 1, a: 1}
   sortingOrder: 15
 --- !u!1 &219753602
 GameObject:
@@ -1869,10 +1872,13 @@ MonoBehaviour:
     areaRadius: 0.55
     sharedCooldown: 2.5
     fireDamage: 10
+    frostEnabled: 0
+    frostCooldown: 5
   projectileSprite: {fileID: 7482667652216324306, guid: 311925a002f4447b3a28927169b83ea6, type: 3}
   projectileColor: {r: 0.745283, g: 0.745283, b: 0.745283, a: 1}
   projectileScale: 0.25
   fireColor: {r: 1, g: 0.45, b: 0.1, a: 1}
+  frostColor: {r: 0.2, g: 0.9, b: 1, a: 1}
   sortingOrder: 15
 --- !u!1 &331320438
 GameObject:
@@ -20252,10 +20258,13 @@ MonoBehaviour:
     areaRadius: 0.7
     sharedCooldown: 2
     fireDamage: 10
+    frostEnabled: 1
+    frostCooldown: 4.5
   projectileSprite: {fileID: 7482667652216324306, guid: 311925a002f4447b3a28927169b83ea6, type: 3}
   projectileColor: {r: 0.745283, g: 0.745283, b: 0.745283, a: 1}
   projectileScale: 0.25
   fireColor: {r: 1, g: 0.45, b: 0.1, a: 1}
+  frostColor: {r: 0.2, g: 0.9, b: 1, a: 1}
   sortingOrder: 15
 --- !u!1 &755377081
 GameObject:

@@ -227,4 +227,114 @@ public class EnemyPotionCasterTests
         Assert.That(player.CurrentHealth, Is.EqualTo(player.MaxHealth));
         Assert.That(caster.Stage, Is.EqualTo(EnemyThrowCycle.Stage.Idle));
     }
+
+    // ---- Escarcha (T21b) ----
+
+    private PotionCombatEffects AddPlayerEffects() => playerObject.AddComponent<PotionCombatEffects>();
+
+    // Pocion y momento de cada lanzamiento (inicio del vuelo) durante "seconds".
+    private System.Collections.Generic.List<(PotionEffect effect, float time)> Launches(float seconds)
+    {
+        var launches = new System.Collections.Generic.List<(PotionEffect, float)>();
+        var previous = caster.Stage;
+        for (float t = 0f; t < seconds - .0001f; t += Step)
+        {
+            caster.Advance(Step);
+            if (caster.Stage == EnemyThrowCycle.Stage.Flight && previous != EnemyThrowCycle.Stage.Flight)
+                launches.Add((caster.CurrentEffect, t + Step));
+            previous = caster.Stage;
+        }
+        return launches;
+    }
+
+    [Test]
+    public void Duel2_FrostFirst_SlowsWithoutDamage_CyanMarker()
+    {
+        var effects = AddPlayerEffects();
+        Set("settings", EnemyDuelSettings.ForDuel(2));
+
+        Run(.1f);
+        Assert.That(caster.CurrentEffect, Is.EqualTo(PotionEffect.Escarcha));
+        Color cyan = caster.MarkerColor;
+        Assert.That(cyan.b, Is.GreaterThan(.8f));
+        Assert.That(cyan.r, Is.LessThan(.5f), "Claramente distinto del naranja del Fuego.");
+
+        Run(1.1f); // impacto a 1,1 s (0,3 + 0,5 + 0,3)
+
+        Assert.That(effects.IsSlowed, Is.True);
+        Assert.That(player.CurrentHealth, Is.EqualTo(player.MaxHealth), "La Escarcha no hace dano.");
+    }
+
+    [Test]
+    public void PlayerSlowed_NextThrowIsFire()
+    {
+        AddPlayerEffects();
+        Set("settings", EnemyDuelSettings.ForDuel(2));
+
+        var launches = Launches(3.5f);
+
+        Assert.That(launches.Count, Is.EqualTo(2));
+        Assert.That(launches[0].effect, Is.EqualTo(PotionEffect.Escarcha));
+        Assert.That(launches[1].effect, Is.EqualTo(PotionEffect.Fuego), "Ya ralentizado: Fuego.");
+        Assert.That(launches[1].time - launches[0].time, Is.EqualTo(2.2f).Within(Step * 1.5f),
+            "Cooldown compartido del duelo 2.");
+        Assert.That(player.CurrentHealth, Is.EqualTo(player.MaxHealth - 10));
+    }
+
+    [TestCase(2, 2.2f, 5f)]
+    [TestCase(3, 2.0f, 4.5f)]
+    public void FrostOwnCooldown_FireInBetween(int duel, float shared, float frost)
+    {
+        var effects = AddPlayerEffects();
+        // Con la proteccion del Vial de Escarcha la Escarcha enemiga no ralentiza: asi el
+        // jugador nunca esta ralentizado y solo cuenta el cooldown propio de la Escarcha.
+        typeof(PotionCombatEffects).GetMethod("Apply", Private).Invoke(effects,
+            new object[] { new PotionFormula(PotionBase.Vial, PotionEffect.Escarcha), true });
+        Set("settings", EnemyDuelSettings.ForDuel(duel));
+
+        var launches = Launches(8f);
+
+        Assert.That(launches.Count, Is.GreaterThanOrEqualTo(3));
+        Assert.That(launches[0].effect, Is.EqualTo(PotionEffect.Escarcha));
+        Assert.That(launches[1].effect, Is.EqualTo(PotionEffect.Fuego), "Escarcha aun en cooldown.");
+        Assert.That(launches[1].time - launches[0].time, Is.EqualTo(shared).Within(Step * 1.5f));
+        int nextFrost = launches.FindIndex(1, l => l.effect == PotionEffect.Escarcha);
+        Assert.That(nextFrost, Is.GreaterThan(1));
+        Assert.That(launches[nextFrost].time - launches[0].time, Is.GreaterThanOrEqualTo(frost - Step * 1.5f));
+        Assert.That(effects.IsSlowed, Is.False);
+    }
+
+    [Test]
+    public void Duel1_NeverThrowsFrost()
+    {
+        AddPlayerEffects();
+
+        var launches = Launches(6f);
+
+        Assert.That(launches.Count, Is.GreaterThanOrEqualTo(2));
+        Assert.That(launches.TrueForAll(l => l.effect == PotionEffect.Fuego), Is.True);
+    }
+
+    [Test]
+    public void PlayerWithoutEffects_Duel2_ThrowsFire()
+    {
+        Set("settings", EnemyDuelSettings.ForDuel(2));
+
+        Run(.1f);
+
+        Assert.That(caster.CurrentEffect, Is.EqualTo(PotionEffect.Fuego));
+    }
+
+    [Test]
+    public void FrostDodged_PlayerNotSlowed()
+    {
+        var effects = AddPlayerEffects();
+        Set("settings", EnemyDuelSettings.ForDuel(2));
+        Run(.5f); // fijada
+        MovePlayer(3.6f, 0f);
+
+        Run(1f);
+
+        Assert.That(effects.IsSlowed, Is.False);
+    }
 }
