@@ -67,6 +67,10 @@ public static class PlayerArtSetupEditor
     // ---------- Ingredientes (T26): un sprite de 16x16 por elemento ----------
 
     private const string IngredientsOperation = "Integrar arte de ingredientes";
+    // Escala de los puntos de recogida y tamano de su zona de recogida en el mundo (la de antes:
+    // collider de 1 x 1 a escala 0,4).
+    private const float PickupScale = .75f;
+    private const float PickupColliderWorldSize = .4f;
     private static readonly (PotionEffect effect, string file)[] IngredientArt =
     {
         (PotionEffect.Fuego, "Baya_de_fuego"),
@@ -148,7 +152,8 @@ public static class PlayerArtSetupEditor
     }
 
     // Los 9 puntos de recogida (Pickup_<elemento>_NN): el sprite de su elemento y color blanco
-    // (sin tinte). No toca escala, collider ni trigger. "Distribuir el bosque" crea las copias
+    // (sin tinte), escala 0,75 y collider con la misma zona en el mundo. No toca el trigger.
+    // "Distribuir el bosque" crea las copias
     // _02 y _03 a partir de _01, asi que tambien heredan este sprite.
     private static void ConfigurePickups(Scene scene, Dictionary<PotionEffect, Sprite> sprites)
     {
@@ -164,6 +169,16 @@ public static class PlayerArtSetupEditor
             Undo.RecordObject(renderer, IngredientsOperation);
             renderer.sprite = sprites[pickup.Ingredient];
             renderer.color = Color.white;
+
+            // Sprite mas grande (escala 0,75) con la MISMA zona de recogida en el mundo (0,4 x 0,4):
+            // el collider local se reduce en la misma proporcion (0,4 / 0,75).
+            if (!go.TryGetComponent(out BoxCollider2D box))
+                throw new InvalidOperationException($"Falta BoxCollider2D en {go.name}.");
+            Undo.RecordObject(go.transform, IngredientsOperation);
+            go.transform.localScale = new Vector3(PickupScale, PickupScale, 1f);
+            Undo.RecordObject(box, IngredientsOperation);
+            box.size = Vector2.one * (PickupColliderWorldSize / PickupScale);
+            box.offset = Vector2.zero;
             count++;
         }
         if (count != 9)

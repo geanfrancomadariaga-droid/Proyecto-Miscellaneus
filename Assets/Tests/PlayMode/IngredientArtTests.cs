@@ -47,12 +47,16 @@ public class IngredientArtSceneTests : SampleDuelTestFixture
             var renderer = pickup.GetComponent<SpriteRenderer>();
             Assert.That(renderer.sprite.name, Is.EqualTo(SpriteFor(pickup.Ingredient)), pickup.name);
             Assert.That(renderer.color, Is.EqualTo(Color.white), $"{pickup.name}: sin tinte");
-            Assert.That(pickup.transform.localScale, Is.EqualTo(new Vector3(.4f, .4f, 1f)), pickup.name);
+            // Sprite mas grande (0,75)...
+            Assert.That(pickup.transform.localScale, Is.EqualTo(new Vector3(.75f, .75f, 1f)), pickup.name);
             var box = pickup.GetComponent<BoxCollider2D>();
             Assert.That(box.isTrigger, Is.True, pickup.name);
-            Assert.That(box.size, Is.EqualTo(Vector2.one), pickup.name);
             Assert.That(box.offset, Is.EqualTo(Vector2.zero), pickup.name);
             Assert.That(box.autoTiling, Is.False, pickup.name);
+            // ...con la misma zona de recogida en el mundo que antes (1 x 1 a escala 0,4 = 0,4).
+            Vector2 world = Vector2.Scale(box.size, pickup.transform.lossyScale);
+            Assert.That(world.x, Is.EqualTo(.4f).Within(.0001f), pickup.name);
+            Assert.That(world.y, Is.EqualTo(.4f).Within(.0001f), pickup.name);
         }
     }
 
