@@ -97,14 +97,17 @@ public sealed class PotionThrowController : MonoBehaviour
 
         explosion.Configure(formula, playerHealth, enemyHealth);
 
-        Action arrived = () => OnArrived(projectile, explosion);
+        PotionEffect effect = formula.Effect;
+        Action arrived = () => OnArrived(projectile, explosion, effect);
         flights.Add(projectile, arrived);
         projectile.Arrived += arrived;
+        // Antes de Initialize: con duracion cero el impacto llega dentro de Initialize.
+        SoundEffects.Play(SoundEffect.LanzarPocion);
         // Suscribir antes de Initialize tambien admite duracion cero.
         projectile.Initialize(origin, destination, flightDuration);
     }
 
-    private void OnArrived(BombProjectile projectile, FireExplosion explosion)
+    private void OnArrived(BombProjectile projectile, FireExplosion explosion, PotionEffect effect)
     {
         if (!flights.TryGetValue(projectile, out Action arrived))
             return;
@@ -115,7 +118,10 @@ public sealed class PotionThrowController : MonoBehaviour
         try
         {
             if (isActiveAndEnabled && CombatIsActive() && explosion != null)
+            {
+                SoundEffects.Play(SoundEffects.ImpactFor(effect));
                 explosion.Resolve();
+            }
         }
         finally
         {

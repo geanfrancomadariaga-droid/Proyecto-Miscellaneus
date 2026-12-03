@@ -9,6 +9,8 @@ public sealed class PotionCombatControls : MonoBehaviour
     [SerializeField] private EquippedPotionCharges charges;
     [SerializeField] private PotionAimInput aimInput;
     [SerializeField] private Button useVial;
+    /// <summary>Boton USAR VIAL (suena al beber, no con el sonido de seleccion).</summary>
+    public Button UseVialButton => useVial;
     [SerializeField] private Text status;
 
     private PotionCombatEffects player, opponent;
@@ -53,6 +55,7 @@ private bool CanDrink() =>
         // Un callback duplicado o reentrante del mismo clic no alcanza otra reserva.
         lastUseFrame = Time.frameCount;
         player.Apply(formula, true);
+        SoundEffects.Play(SoundEffect.TomarPocion);
         Refresh();
     }
 

@@ -344,5 +344,26 @@ public class PotionDuelIntegrationTests : SampleDuelTestFixture
         Assert.That(enemy.CurrentHealth, Is.EqualTo(enemy.MaxHealth - 10));
         Assert.That(sequence.Phase, Is.EqualTo(DuelPhase.Combat));
     }
+
+    // ---- T23: sonido al beber un vial (una sola vez por clic, aunque el callback se repita) ----
+
+    [Test]
+    public void FireVial_PlaysDrinkSoundOnce()
+    {
+        sequence.BeginGame();
+        Supply();
+        crafting.NextBase();
+        for (int i = 0; i < 5; i++) crafting.RemoveOneConflictingCharge();
+        crafting.CraftSelectedFormula();
+        sequence.BeginDuel();
+        var button = Named<Button>("Usar vial");
+        using (var counter = new SoundCounter())
+        {
+            Click(button.name);
+            button.onClick.Invoke(); // mismo fotograma: no bebe otra vez
+
+            Assert.That(counter[SoundEffect.TomarPocion], Is.EqualTo(1));
+        }
+    }
 }
 #endif

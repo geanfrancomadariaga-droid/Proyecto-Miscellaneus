@@ -168,6 +168,7 @@ public sealed class EnemyPotionCaster : MonoBehaviour
         if (cycle.Effect == PotionEffect.Escarcha)
             frostCooldownRemaining = Mathf.Max(0f, settings.frostCooldown);
         launchOrigin = transform.position;
+        SoundEffects.Play(SoundEffect.LanzarPocion);
     }
 
     private void OnImpacted()
@@ -184,9 +185,12 @@ public sealed class EnemyPotionCaster : MonoBehaviour
             if (ownEffects != null) ownEffects.Heal(amount);
             else health.Heal(amount);
             sapCooldownRemaining = Mathf.Max(0f, settings.sapCooldown);
+            SoundEffects.Play(SoundEffect.ImpactoSavia);
             return;
         }
 
+        // La bomba suena al caer, alcance o no al jugador.
+        SoundEffects.Play(SoundEffects.ImpactFor(cycle.Effect));
         // Un solo impacto: solo si el jugador sigue dentro del area. Si salio, lo esquivo.
         Physics2D.SyncTransforms();
         if (!PotionAreaHit.Touches(playerHealth, cycle.Target, settings.areaRadius, hits))

@@ -10,6 +10,8 @@ public sealed class PlayerMeleeAttack : MonoBehaviour
     public event System.Action<Health> HitConfirmed;
 
     [SerializeField] private Button attackButton;
+    /// <summary>Boton de ataque cercano (SoundEffects no le pone el sonido de seleccion).</summary>
+    public Button AttackButton => attackButton;
     [SerializeField] private Health testTarget;
     [SerializeField] private Text targetHealthLabel;
     [SerializeField] private LineRenderer hitOutline;
@@ -71,6 +73,7 @@ public sealed class PlayerMeleeAttack : MonoBehaviour
         float recovery = consecutiveAttacks <= 2 ? 0.4f :
             consecutiveAttacks <= 4 ? 0.8f : consecutiveAttacks == 5 ? 1.2f : 3f;
         nextAttackAt = now + recovery;
+        SoundEffects.Play(SoundEffect.AtaqueCercano); // suena aunque falle
 
         Vector2 center = (Vector2)transform.position + player.LastMovementDirection * reachOffset;
         damaged.Clear();

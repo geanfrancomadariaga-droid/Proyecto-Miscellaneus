@@ -309,4 +309,21 @@ public class EnemyMeleeTelegraphTests
         AssertVisible(false);
         Assert.That(state.CurrentState, Is.EqualTo(EnemyCombatState.Mode.AtaqueConPociones));
     }
+
+    // ---- T23: sonido del ataque cercano ----
+
+    [Test]
+    public void Sounds_PlayerSwingAndRivalAttack_EachOnce()
+    {
+        using (var counter = new SoundCounter())
+        {
+            EnterDuel(); // el golpe del jugador suena (aunque fallara, tambien)
+            Assert.That(counter[SoundEffect.AtaqueCercano], Is.EqualTo(1));
+
+            Tick(10f); // aviso del rival: todavia no suena
+            Assert.That(counter[SoundEffect.AtaqueCercano], Is.EqualTo(1));
+            Tick(Read<float>("warningEndsAt"));
+            Assert.That(counter[SoundEffect.AtaqueCercano], Is.EqualTo(2), "El rival ejecuta su ataque.");
+        }
+    }
 }

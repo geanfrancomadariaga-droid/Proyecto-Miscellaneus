@@ -47,7 +47,48 @@ public class GameScenesSetupTests
     {
         foreach (var player in AllMusic())
             Object.DestroyImmediate(player.gameObject);
+        // Tambien los efectos de sonido de MainMenu (T23), que pasan a DontDestroyOnLoad.
+        foreach (var sounds in Object.FindObjectsByType<SoundEffects>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            Object.DestroyImmediate(sounds.gameObject);
     }
+
+    [UnityTest]
+    public IEnumerator MainMenu_HasSoundEffects_WithAClipPerEffect()
+    {
+        yield return Load("Assets/Scenes/MainMenu.unity");
+
+        var sounds = Object.FindObjectsByType<SoundEffects>(FindObjectsSortMode.None);
+        Assert.That(sounds.Length, Is.EqualTo(1));
+        Assert.That(sounds[0].name, Is.EqualTo("Sonidos"));
+        Assert.That(sounds[0].gameObject.scene.name, Is.EqualTo("DontDestroyOnLoad"));
+        var entries = (SoundEffects.Entry[])FieldOf(sounds[0], "sounds");
+        var effects = (SoundEffect[])System.Enum.GetValues(typeof(SoundEffect));
+        Assert.That(entries.Select(e => e.effect).OrderBy(e => e), Is.EqualTo(effects.OrderBy(e => e)));
+        foreach (var entry in entries)
+        {
+            Assert.That(entry.clip, Is.Not.Null, entry.effect.ToString());
+            Assert.That(entry.volume, Is.GreaterThan(0f), entry.effect.ToString());
+        }
+        Assert.That(entries.Single(e => e.effect == SoundEffect.DialogoBruja).clip.name,
+            Is.EqualTo("Sonido de dialogo de la bruja_"));
+    }
+
+#if UNITY_EDITOR
+    [Test]
+    public void SoundEffects_ImportedForShortSounds()
+    {
+        var paths = UnityEditor.AssetDatabase.FindAssets("t:AudioClip", new[] { "Assets/Audio/SFX" })
+            .Select(UnityEditor.AssetDatabase.GUIDToAssetPath).ToArray();
+        Assert.That(paths.Length, Is.EqualTo(11));
+        foreach (var path in paths)
+        {
+            var settings = ((UnityEditor.AudioImporter)UnityEditor.AssetImporter.GetAtPath(path)).defaultSampleSettings;
+            Assert.That(settings.loadType, Is.EqualTo(AudioClipLoadType.DecompressOnLoad), path);
+            Assert.That(settings.compressionFormat, Is.EqualTo(AudioCompressionFormat.Vorbis), path);
+            Assert.That(settings.preloadAudioData, Is.True, path);
+        }
+    }
+#endif
 
     [UnityTest]
     public IEnumerator MainMenu_HasSingleMusicPlayer_ThatSurvivesSceneChanges()
@@ -200,7 +241,7 @@ public class GameScenesSetupTests
         Assert.That(dialogue.isActiveAndEnabled, Is.True);
         Assert.That(FieldOf(dialogue, "dialogueText"), Is.SameAs(dialogueText));
         Assert.That(FieldOf(dialogue, "advanceIndicator"), Is.SameAs(indicator));
-        Assert.That(FieldOf(dialogue, "letterSound"), Is.Null, "El audio va en otra tarea.");
+        Assert.That(typeof(WitchDialogueUI).GetField("letterSound", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic), Is.Null, "T23: el sonido de la bruja es un bucle de SoundEffects.");
         Assert.That(FieldOf(dialogue, "intro"), Is.SameAs(intro));
         Assert.That(touch.transform.parent, Is.Not.SameAs(front.transform), "Fuera del primer plano: salta la entrada.");
 

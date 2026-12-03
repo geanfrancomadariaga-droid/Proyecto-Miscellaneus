@@ -71,6 +71,7 @@ public static class GameScenesSetupEditor
             var play = NewButton(canvas, "Jugar", "JUGAR", .38f, .25f, .62f, .40f);
             Link(Ensure<NewGameButton>(play.gameObject), "navigator", navigator);
             EnsureMusic(canvas.scene);
+            EnsureSoundEffects(canvas.scene);
         });
 
         BuildScene(GameScene.Tienda, sample, templateCanvas, templateEvents, templateCamera, TiendaContent);
@@ -185,6 +186,121 @@ public static class GameScenesSetupEditor
 
         return AssetDatabase.LoadAssetAtPath<AudioClip>(MusicPath) ??
             throw new InvalidOperationException($"{MusicPath} no se importo como AudioClip.");
+    }
+
+    private const string SoundsOperation = "Integrar efectos de sonido";
+    private const string SfxFolder = "Assets/Audio/SFX/";
+    private const string SoundsObjectName = "Sonidos";
+    // Vorbis de calidad media-alta: los efectos son cortos y se descomprimen al cargar.
+    private const float SfxQuality = .7f;
+
+    // Archivo de cada efecto (los nombres son los que puso el desarrollador).
+    private static readonly (SoundEffect effect, string file)[] SoundFiles =
+    {
+        (SoundEffect.SeleccionBoton, "Selecciòn de boton.mp3"),
+        (SoundEffect.AtaqueCercano, "Ataque cercano.mp3"),
+        (SoundEffect.Caminata, "Caminata de personajes.mp3"),
+        (SoundEffect.LanzarPocion, "Lanzar pociòn.mp3"),
+        (SoundEffect.ImpactoFuego, "Pociòn de fuego caida efecto.mp3"),
+        (SoundEffect.ImpactoEscarcha, "Pociòn de escarcha caida efecto.mp3"),
+        (SoundEffect.ImpactoSavia, "Pociòn de savia caida efecto.mp3"),
+        (SoundEffect.TomarPocion, "Tomar pociòn.mp3"),
+        (SoundEffect.ObtenerObjeto, "Obtenciòn de Objeto.mp3"),
+        (SoundEffect.DialogoBruja, "Sonido de dialogo de la bruja_.mp3"),
+        (SoundEffect.Dash, "Dash (posible mecanica).mp3"),
+    };
+
+    [MenuItem("Tools/Miscellaneus/Integrar efectos de sonido")]
+    public static void IntegrateSoundEffects()
+    {
+        if (EditorApplication.isPlayingOrWillChangePlaymode || PrefabStageUtility.GetCurrentPrefabStage() != null)
+        {
+            Debug.LogError("Sal de Play y del modo Prefab antes de integrar los efectos de sonido.");
+            return;
+        }
+        if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+            return;
+
+        string previous = SceneManager.GetActiveScene().path;
+        try
+        {
+            BuildSoundsOnly();
+            Debug.Log($"{SoundsOperation}: MainMenu guardada.");
+        }
+        catch (Exception e)
+        {
+            Debug.LogError($"{SoundsOperation}: {e.Message}");
+        }
+        finally
+        {
+            if (!string.IsNullOrEmpty(previous))
+                EditorSceneManager.OpenScene(previous, OpenSceneMode.Single);
+        }
+    }
+
+    /// <summary>Entrada para -executeMethod. Lanza si falla para que Unity salga con error.</summary>
+    public static void IntegrateSoundEffectsInBatch()
+    {
+        BuildSoundsOnly();
+        Debug.Log($"{SoundsOperation}: {PathOf(GameScene.MainMenu)} guardada.");
+    }
+
+    // Solo abre y guarda MainMenu: no toca las demas escenas ni la Scene List.
+    private static void BuildSoundsOnly()
+    {
+        string path = PathOf(GameScene.MainMenu);
+        Scene scene = EditorSceneManager.OpenScene(path, OpenSceneMode.Single);
+        EnsureSoundEffects(scene);
+        if (!EditorSceneManager.SaveScene(scene, path))
+            throw new InvalidOperationException($"No se pudo guardar {path}.");
+    }
+
+    // Un unico objeto raiz "Sonidos" con SoundEffects y un clip por efecto. Los volumenes ya
+    // ajustados en el Inspector se conservan; un efecto nuevo empieza a 1.
+    private static void EnsureSoundEffects(Scene scene)
+    {
+        var player = Ensure<SoundEffects>(Root(scene, SoundsObjectName, create: true));
+        var data = new SerializedObject(player);
+        var list = data.FindProperty("sounds");
+        var volumes = new Dictionary<int, float>();
+        for (int i = 0; i < list.arraySize; i++)
+        {
+            var item = list.GetArrayElementAtIndex(i);
+            volumes[item.FindPropertyRelative("effect").enumValueIndex] = item.FindPropertyRelative("volume").floatValue;
+        }
+
+        list.arraySize = SoundFiles.Length;
+        for (int i = 0; i < SoundFiles.Length; i++)
+        {
+            var (effect, file) = SoundFiles[i];
+            var item = list.GetArrayElementAtIndex(i);
+            item.FindPropertyRelative("effect").enumValueIndex = (int)effect;
+            item.FindPropertyRelative("clip").objectReferenceValue = ConfigureSfxImport(SfxFolder + file);
+            item.FindPropertyRelative("volume").floatValue = volumes.TryGetValue((int)effect, out float v) ? v : 1f;
+        }
+        data.ApplyModifiedPropertiesWithoutUndo();
+    }
+
+    // Importacion reproducible para Android: Decompress On Load (sin retraso al sonar y permite
+    // recortar el silencio de los bucles), Vorbis de calidad 0,7 y precarga. Solo reimporta si cambia.
+    private static AudioClip ConfigureSfxImport(string path)
+    {
+        var importer = AssetImporter.GetAtPath(path) as AudioImporter ??
+            throw new InvalidOperationException($"Falta {path}.");
+        var settings = importer.defaultSampleSettings;
+        if (settings.loadType != AudioClipLoadType.DecompressOnLoad ||
+            settings.compressionFormat != AudioCompressionFormat.Vorbis ||
+            !Mathf.Approximately(settings.quality, SfxQuality) || !settings.preloadAudioData)
+        {
+            settings.loadType = AudioClipLoadType.DecompressOnLoad;
+            settings.compressionFormat = AudioCompressionFormat.Vorbis;
+            settings.quality = SfxQuality;
+            settings.preloadAudioData = true;
+            importer.defaultSampleSettings = settings;
+            importer.SaveAndReimport();
+        }
+        return AssetDatabase.LoadAssetAtPath<AudioClip>(path) ??
+            throw new InvalidOperationException($"{path} no se importo como AudioClip.");
     }
 
     private const string ResultOperation = "Crear escena Resultado";

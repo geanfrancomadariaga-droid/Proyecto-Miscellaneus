@@ -450,4 +450,61 @@ public class EnemyPotionCasterTests
         Assert.That(launches[0].time, Is.EqualTo(1.5f).Within(.05f));
         Assert.That(launches[0].effect, Is.EqualTo(PotionEffect.Escarcha));
     }
+
+    // ---- T23: sonidos del rival ----
+
+    [Test]
+    public void Sounds_LaunchAndFireImpact_EvenWhenDodged()
+    {
+        using (var counter = new SoundCounter())
+        {
+            Run(.5f);
+            MovePlayer(3.5f, 0f); // lo esquiva: la bomba suena igual al caer
+            Run(1f);
+
+            Assert.That(counter[SoundEffect.LanzarPocion], Is.EqualTo(1));
+            Assert.That(counter[SoundEffect.ImpactoFuego], Is.EqualTo(1));
+        }
+    }
+
+    [Test]
+    public void Sounds_FrostImpact()
+    {
+        AddPlayerEffects();
+        Set("settings", EnemyDuelSettings.ForDuel(2));
+        using (var counter = new SoundCounter())
+        {
+            Run(1.2f);
+
+            Assert.That(counter[SoundEffect.ImpactoEscarcha], Is.EqualTo(1));
+            Assert.That(counter[SoundEffect.ImpactoFuego], Is.Zero);
+        }
+    }
+
+    [Test]
+    public void Sounds_SapHeal_NoLaunchSound()
+    {
+        Duel3AtHalfHealth();
+        MovePlayer(8f, 0f);
+        using (var counter = new SoundCounter())
+        {
+            Run(1f);
+
+            Assert.That(counter[SoundEffect.ImpactoSavia], Is.EqualTo(1));
+            Assert.That(counter[SoundEffect.LanzarPocion], Is.Zero);
+        }
+    }
+
+    [Test]
+    public void Sounds_RivalDiesInFlight_NoImpactSound()
+    {
+        Run(1f);
+        using (var counter = new SoundCounter())
+        {
+            rival.TakeDamage(rival.MaxHealth);
+            Run(1f);
+
+            Assert.That(counter[SoundEffect.ImpactoFuego], Is.Zero);
+        }
+    }
 }

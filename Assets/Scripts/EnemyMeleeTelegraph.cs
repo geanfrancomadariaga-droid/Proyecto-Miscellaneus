@@ -71,6 +71,7 @@ public sealed class EnemyMeleeTelegraph : MonoBehaviour
                 CancelWarning();
                 // El ataque cuenta como ejecutado aunque falle (agresividad, GDD 7.1).
                 combatState.RegisterMeleeAttack();
+                SoundEffects.Play(SoundEffect.AtaqueCercano);
                 WarningCompleted?.Invoke(LockedCenter, LockedSize, LockedAngle);
             }
             return;

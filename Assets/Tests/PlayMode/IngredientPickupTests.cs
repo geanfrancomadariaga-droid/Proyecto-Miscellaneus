@@ -303,4 +303,18 @@ public class IngredientPickupTests
         Assert.That(inventory.GetQuantity(PotionEffect.Escarcha), Is.EqualTo(frost));
         Assert.That(inventory.GetQuantity(PotionEffect.Savia), Is.EqualTo(sap));
     }
+
+    // ---- T23: sonido al recoger ----
+
+    [UnityTest]
+    public IEnumerator Collect_PlaysPickupSoundOnce()
+    {
+        using (var counter = new SoundCounter())
+        {
+            Enter();
+            Enter(); // ya recogido: no vuelve a sonar
+            Assert.That(counter[SoundEffect.ObtenerObjeto], Is.EqualTo(1));
+        }
+        yield return null;
+    }
 }

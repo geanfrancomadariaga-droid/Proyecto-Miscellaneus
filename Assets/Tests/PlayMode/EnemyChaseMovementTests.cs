@@ -376,4 +376,24 @@ public class EnemyChaseMovementTests
         Step();
         Assert.That(body.linearVelocity, Is.EqualTo(Vector2.right * 2f));
     }
+
+    // ---- T23: pasos del rival ----
+
+    [Test]
+    public void ChaseSteps_LoopAtHalfVolume_StopWhenStopped()
+    {
+        StartChasing();
+        Assert.That(SoundEffects.IsLoopRequested(chase), Is.True);
+        Assert.That(SoundEffects.LoopVolumeScale(chase), Is.EqualTo(.5f));
+
+        MovePlayer(Vector2.zero); // dentro de la distancia de parada
+        Step();
+        Assert.That(SoundEffects.IsLoopRequested(chase), Is.False);
+
+        MovePlayer(Vector2.right * 3f);
+        Step();
+        Assert.That(SoundEffects.IsLoopRequested(chase), Is.True);
+        chase.enabled = false;
+        Assert.That(SoundEffects.IsLoopRequested(chase), Is.False);
+    }
 }

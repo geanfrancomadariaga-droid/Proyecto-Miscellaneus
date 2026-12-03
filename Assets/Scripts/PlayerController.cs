@@ -43,6 +43,16 @@ public class PlayerController : MonoBehaviour
         movementInput = Vector2.ClampMagnitude(moveAction.ReadValue<Vector2>(), 1f);
         if (movementInput.sqrMagnitude > 0.0001f)
             LastMovementDirection = movementInput.normalized;
+        UpdateWalkingSound();
+    }
+
+    // Pasos en bucle mientras se mueve; para al detenerse. En pausa (timeScale 0) se silencia.
+    private void UpdateWalkingSound()
+    {
+        if (movementInput.sqrMagnitude > 0.0001f && Time.timeScale > 0f)
+            SoundEffects.StartLoop(this, SoundEffect.Caminata);
+        else
+            SoundEffects.StopLoop(this);
     }
 
     private void FixedUpdate()
@@ -54,6 +64,7 @@ public class PlayerController : MonoBehaviour
     private void OnDisable()
     {
         movementInput = Vector2.zero;
+        SoundEffects.StopLoop(this);
         if (playerBody != null)
         {
             playerBody.linearVelocity = Vector2.zero;

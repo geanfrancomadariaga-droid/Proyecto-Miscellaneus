@@ -644,4 +644,24 @@ public class PotionThrowControllerTests
         Assert.That(charges.RemainingCharges, Is.EqualTo(2));
         Assert.That(enemyHealth.CurrentHealth, Is.EqualTo(90));
     }
+
+    // ---- T23: sonidos de la bomba del jugador ----
+
+    [TestCase(PotionEffect.Escarcha, SoundEffect.ImpactoEscarcha)]
+    [TestCase(PotionEffect.Savia, SoundEffect.ImpactoSavia)]
+    public void Bomb_PlaysLaunchThenImpactOfItsElement(PotionEffect effect, SoundEffect impact)
+    {
+        charges.Initialize(0);
+        Assert.That(charges.TryAdd(new PotionFormula(PotionBase.Bomba, effect), 1), Is.True);
+        using (var counter = new SoundCounter())
+        {
+            Throw();
+            Assert.That(counter[SoundEffect.LanzarPocion], Is.EqualTo(1));
+            Assert.That(counter[impact], Is.Zero, "Todavia en vuelo.");
+
+            Bombs().Single().Advance(1f);
+
+            Assert.That(counter[impact], Is.EqualTo(1));
+        }
+    }
 }

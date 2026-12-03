@@ -75,6 +75,7 @@ public sealed class IngredientPickup : MonoBehaviour
 
         // Destroy es diferido: bloquear otros contactos desde este mismo momento.
         collected = true;
+        SoundEffects.Play(SoundEffect.ObtenerObjeto);
         if (UsesRespawn) Hide(Time.time + respawnSeconds, save: true);
         else if (!renewable) Destroy(gameObject);
     }

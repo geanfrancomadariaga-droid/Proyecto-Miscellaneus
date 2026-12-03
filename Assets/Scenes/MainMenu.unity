@@ -119,6 +119,85 @@ NavMeshSettings:
     debug:
       m_Flags: 0
   m_NavMeshData: {fileID: 0}
+--- !u!1 &812638181
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 812638183}
+  - component: {fileID: 812638182}
+  m_Layer: 0
+  m_Name: Sonidos
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &812638182
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 812638181}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 015a6ffff9ec9c346a10acc05272e8f5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Miscellaneus.Game::SoundEffects
+  sounds:
+  - effect: 0
+    clip: {fileID: 8300000, guid: 1d38a2cbe5d81a245907736a5370a4d1, type: 3}
+    volume: 1
+  - effect: 1
+    clip: {fileID: 8300000, guid: f7f205e7623a99948b90e9dac6d85a70, type: 3}
+    volume: 1
+  - effect: 2
+    clip: {fileID: 8300000, guid: 85bba3aa07390cb4585f5093fd45211e, type: 3}
+    volume: 1
+  - effect: 3
+    clip: {fileID: 8300000, guid: 2610c0fb1b31c534695a1890a608d051, type: 3}
+    volume: 1
+  - effect: 4
+    clip: {fileID: 8300000, guid: 89ea5cebe90e15a429fac26af13bb2f2, type: 3}
+    volume: 1
+  - effect: 5
+    clip: {fileID: 8300000, guid: 1715658ae73ea344f9b792fe65f3086a, type: 3}
+    volume: 1
+  - effect: 6
+    clip: {fileID: 8300000, guid: 886213ad69dec9c41844eefd80a0277a, type: 3}
+    volume: 1
+  - effect: 7
+    clip: {fileID: 8300000, guid: afc2f08a6a84c2d4d802021b6f4f56bf, type: 3}
+    volume: 1
+  - effect: 8
+    clip: {fileID: 8300000, guid: 82828990334e1f749ad3ca4125e0a882, type: 3}
+    volume: 1
+  - effect: 9
+    clip: {fileID: 8300000, guid: ed2b85c0725cce747b27783b4037fd28, type: 3}
+    volume: 1
+  - effect: 10
+    clip: {fileID: 8300000, guid: ff1007a9a9e2d32419d03aab429f6609, type: 3}
+    volume: 1
+  silenceThreshold: 0.002
+--- !u!4 &812638183
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 812638181}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &985391230
 GameObject:
   m_ObjectHideFlags: 0
@@ -1004,3 +1083,4 @@ SceneRoots:
   - {fileID: 1921065217}
   - {fileID: 1549863613}
   - {fileID: 2097458624}
+  - {fileID: 812638183}

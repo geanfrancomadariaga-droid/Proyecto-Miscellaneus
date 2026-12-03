@@ -335,7 +335,7 @@ public class WitchDialogueUITests
     }
 
     [Test]
-    public void WithoutLetterSound_TypesWithoutErrors()
+    public void WithoutSoundObject_TypesWithoutErrors()
     {
         StartWithStage1Session();
 
@@ -368,5 +368,44 @@ public class WitchDialogueUITests
         canvasObject.SetActive(true);
 
         Assert.That(ui.enabled, Is.False);
+    }
+
+    // ---- T23: sonido de la bruja en bucle mientras escribe ----
+
+    [Test]
+    public void TypingSound_LoopsWhileTyping_StopsWhenLineComplete()
+    {
+        StartWithStage1Session();
+        Assert.That(SoundEffects.IsLoopRequested(ui), Is.True, "Escribiendo.");
+
+        Tap(); // completa
+        Assert.That(SoundEffects.IsLoopRequested(ui), Is.False);
+
+        Tap(); // siguiente linea
+        Assert.That(SoundEffects.IsLoopRequested(ui), Is.True);
+        Run(10f); // se completa por tiempo
+        Assert.That(SoundEffects.IsLoopRequested(ui), Is.False);
+    }
+
+    [Test]
+    public void TypingSound_SilentDuringIntro_StartsAfterSkip()
+    {
+        AddIntro();
+        StartWithStage1Session();
+        Assert.That(SoundEffects.IsLoopRequested(ui), Is.False, "Durante la entrada no escribe.");
+
+        Tap(); // salta la entrada
+
+        Assert.That(SoundEffects.IsLoopRequested(ui), Is.True);
+    }
+
+    [Test]
+    public void TypingSound_StopsWhenLeavingTheShop()
+    {
+        StartWithStage1Session();
+
+        canvasObject.SetActive(false);
+
+        Assert.That(SoundEffects.IsLoopRequested(ui), Is.False);
     }
 }

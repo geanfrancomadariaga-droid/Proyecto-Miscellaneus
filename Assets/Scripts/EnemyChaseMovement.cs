@@ -73,6 +73,12 @@ public sealed class EnemyChaseMovement : MonoBehaviour
         body.linearVelocity = offset.sqrMagnitude <= distance * distance
             ? Vector2.zero
             : offset.normalized * (Speed * (effects != null ? effects.SpeedFactor : 1f));
+        // Pasos del rival mientras persigue, mas bajos que los del jugador (0,5).
+        // En pausa FixedUpdate no corre: SoundEffects silencia el bucle mientras timeScale sea 0.
+        if (body.linearVelocity.sqrMagnitude > 0f)
+            SoundEffects.StartLoop(this, SoundEffect.Caminata, .5f);
+        else
+            SoundEffects.StopLoop(this);
     }
 
     // Velocidad normal en DueloCercano; en PersecucionFrenetica, multiplicada (x1,5).
@@ -84,6 +90,7 @@ public sealed class EnemyChaseMovement : MonoBehaviour
     {
         if (body != null)
             body.linearVelocity = Vector2.zero;
+        SoundEffects.StopLoop(this);
     }
 
     private void OnDisable()

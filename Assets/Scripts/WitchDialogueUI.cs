@@ -23,8 +23,6 @@ public sealed class WitchDialogueUI : MonoBehaviour, IPointerClickHandler
     [SerializeField] private Text advanceIndicator;
     [SerializeField, Min(0f)] private float charactersPerSecond = 40f;
     [SerializeField, Min(.05f)] private float blinkInterval = .4f;
-    [Tooltip("Opcional: AudioSource con un sonido corto que suena al aparecer las letras. Vacio = sin sonido.")]
-    [SerializeField] private AudioSource letterSound;
     [Tooltip("Opcional: entrada de la Tienda. Si esta, el dialogo espera a que termine para escribir.")]
     [SerializeField] private ShopIntro intro;
     [Tooltip("Paso de tiempo maximo por frame: un frame lento no escribe media linea de golpe.")]
@@ -93,10 +91,7 @@ public sealed class WitchDialogueUI : MonoBehaviour, IPointerClickHandler
 
         seconds = Mathf.Clamp(seconds, 0f, maxStep);
         bool wasComplete = reveal.IsComplete;
-        int start = reveal.VisibleCount;
-        int added = reveal.Advance(seconds);
-        if (added > 0 && HasLetter(reveal.Text, start, added))
-            PlayLetterSound();
+        reveal.Advance(seconds);
         // El parpadeo empieza visible justo cuando la linea se completa.
         blinkTime = wasComplete ? blinkTime + seconds : 0f;
         Render();
@@ -170,19 +165,21 @@ public sealed class WitchDialogueUI : MonoBehaviour, IPointerClickHandler
         advanceIndicator.gameObject.SetActive(show);
         // Parpadeo: visible la primera mitad de cada ciclo.
         advanceIndicator.enabled = show && blinkTime % (2f * blinkInterval) < blinkInterval;
+        UpdateTypingSound();
     }
 
-    private static bool HasLetter(string text, int start, int count)
+    // Sonido de la bruja en bucle mientras se escribe la linea; para en cuanto esta completa
+    // (por tiempo o por un toque), durante la entrada y al salir de la Tienda.
+    private void UpdateTypingSound()
     {
-        for (int i = start; i < start + count; i++)
-            if (!char.IsWhiteSpace(text[i]))
-                return true;
-        return false;
+        if (isActiveAndEnabled && !waitingForIntro && !reveal.IsComplete)
+            SoundEffects.StartLoop(this, SoundEffect.DialogoBruja, 1f, pausesWithGame: false);
+        else
+            SoundEffects.StopLoop(this);
     }
 
-    private void PlayLetterSound()
+    private void OnDisable()
     {
-        if (letterSound != null && letterSound.clip != null)
-            letterSound.PlayOneShot(letterSound.clip);
+        SoundEffects.StopLoop(this);
     }
 }
