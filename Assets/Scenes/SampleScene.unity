@@ -2881,8 +2881,9 @@ MonoBehaviour:
   outputPath: <Gamepad>/leftStick
   touchArea: {fileID: 582569821}
   movementRange: 50
-  recoverySeconds: 0.12
+  recoverySeconds: 0.25
   recoveryRadiusPixels: 40
+  recoveryRadiusCentimeters: 0.8
   leftBoundary: 0.5
 --- !u!1 &585715566
 GameObject:

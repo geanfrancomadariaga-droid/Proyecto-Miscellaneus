@@ -623,7 +623,8 @@ public class MovementTouchRegressionTests
     {
         BeginMovement();
         Queue(11, TouchPhase.Canceled, dragged);
-        Queue(44, TouchPhase.Began, dragged + Vector2.up * 60f);
+        // Mas lejos que el radio de reaparicion (depende de la densidad de pantalla).
+        Queue(44, TouchPhase.Began, dragged + Vector2.up * (stick.RecoveryRadius + 20f));
         Pump();
         Pump();
         AssertStopped();
@@ -691,7 +692,7 @@ public class MovementTouchRegressionTests
         BeginMovement();
         Touch(11, TouchPhase.Ended, dragged);
         AssertStopped();
-        yield return new WaitForSecondsRealtime(.16f);
+        yield return new WaitForSecondsRealtime(.3f); // mas que recoverySeconds (0,25 s)
         Pump();
         Pump();
         AssertStopped();
@@ -765,4 +766,154 @@ public class MovementTouchRegressionTests
         Touch(22, TouchPhase.Ended, buttonPosition);
         Assert.That(Read<int>(attack, "consecutiveAttacks"), Is.Zero);
     }
+
+    // ---- Tarea C: recuperacion mas tolerante (J6+) ----
+    // Estas pruebas, como el resto de la clase, necesitan el Editor con foco.
+
+    private const float AfterRecovery = .3f; // mas que recoverySeconds (0,25 s)
+
+    [Test]
+    public void Replacement_WithinDpiRadius_RecoversAndKeepsOrigin()
+    {
+        BeginMovement();
+        Touch(22, TouchPhase.Began, buttonPosition);
+        // Reaparece dentro del radio nuevo (mayor que los 40 px fijos de antes si la pantalla
+        // tiene densidad alta), en horizontal para seguir moviendo a la derecha.
+        var near = dragged + Vector2.right * (stick.RecoveryRadius * .9f);
+        Queue(11, TouchPhase.Canceled, dragged);
+        Queue(12, TouchPhase.Began, near);
+        Pump();
+        AssertMoving();
+        Touch(22, TouchPhase.Ended, buttonPosition);
+        AssertMoving();
+    }
+
+    [Test]
+    public void FingerDistantInsideGap_IsNotAdoptedBeforeExpiry()
+    {
+        BeginMovement();
+        Touch(11, TouchPhase.Canceled, dragged);
+        Touch(12, TouchPhase.Began, dragged + Vector2.up * (stick.RecoveryRadius + 20f));
+        Pump();
+        AssertStopped();
+        Assert.That(stick.State, Is.EqualTo(RecoverableOnScreenStick.GestureState.RecoveryPending));
+    }
+
+    [UnityTest]
+    public IEnumerator RejectedReplacement_IsAdoptedAtExpiry_AsNewGestureWithoutLifting()
+    {
+        BeginMovement();
+        Touch(22, TouchPhase.Began, buttonPosition);
+        // Reaparece lejos y FUERA de la caja de inicio (que llega al 40 % del ancho).
+        var far = new Vector2(Screen.width * .45f, dragged.y);
+        Assert.That((far - dragged).magnitude, Is.GreaterThan(stick.RecoveryRadius));
+        Touch(11, TouchPhase.Canceled, dragged);
+        Touch(12, TouchPhase.Began, far);
+        AssertStopped();
+
+        yield return new WaitForSecondsRealtime(AfterRecovery);
+        Pump();
+
+        // Gesto nuevo con su propio origen: no hereda el movimiento anterior.
+        Assert.That(stick.State, Is.EqualTo(RecoverableOnScreenStick.GestureState.Active));
+        AssertStopped();
+        // Sin levantar el dedo, al moverlo vuelve a mover al personaje.
+        Touch(12, TouchPhase.Moved, far + Vector2.right * (Screen.width * .04f));
+        Assert.That(((Gamepad)stick.control.device).leftStick.ReadValue().x, Is.GreaterThan(.9f));
+        Touch(22, TouchPhase.Ended, buttonPosition);
+    }
+
+    [UnityTest]
+    public IEnumerator TwoLateLeftContacts_AtExpiry_StayAmbiguous()
+    {
+        BeginMovement();
+        float gap = stick.RecoveryRadius + 20f;
+        Touch(11, TouchPhase.Canceled, dragged);
+        Touch(12, TouchPhase.Began, dragged + Vector2.up * gap);
+        Touch(13, TouchPhase.Began, dragged + Vector2.down * gap);
+
+        yield return new WaitForSecondsRealtime(AfterRecovery);
+        Pump();
+        AssertStopped();
+        Touch(12, TouchPhase.Moved, dragged + Vector2.up * gap + Vector2.right * 50f);
+        AssertStopped();
+    }
+
+    [UnityTest]
+    public IEnumerator RightContactDuringGap_IsNotAdoptedAtExpiry()
+    {
+        BeginMovement();
+        Touch(11, TouchPhase.Canceled, dragged);
+        Touch(22, TouchPhase.Began, buttonPosition);
+
+        yield return new WaitForSecondsRealtime(AfterRecovery);
+        Pump();
+
+        AssertStopped();
+        Assert.That(stick.State, Is.EqualTo(RecoverableOnScreenStick.GestureState.Free));
+        Touch(22, TouchPhase.Ended, buttonPosition);
+    }
+
+    [UnityTest]
+    public IEnumerator FingerPresentBeforeLoss_IsNotAdoptedAtExpiry()
+    {
+        BeginMovement();
+        Touch(44, TouchPhase.Began, dragged + Vector2.one);
+        Touch(11, TouchPhase.Canceled, dragged);
+
+        yield return new WaitForSecondsRealtime(AfterRecovery);
+        Pump();
+
+        AssertStopped();
+        Assert.That(stick.State, Is.EqualTo(RecoverableOnScreenStick.GestureState.Free));
+    }
+}
+
+// Valores del joystick sin Touchscreen ni foco: pasa tambien en batch.
+public class RecoverableOnScreenStickSettingsTests
+{
+    private const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
+
+    [Test]
+    public void Defaults_RecoveryTime025_RadiusMin40And08Centimeters()
+    {
+        var go = new GameObject("StickSettings");
+        go.SetActive(false); // sin OnEnable: no crea dispositivo virtual
+        try
+        {
+            var stick = go.AddComponent<RecoverableOnScreenStick>();
+            Assert.That((float)typeof(RecoverableOnScreenStick).GetField("recoverySeconds", Private).GetValue(stick),
+                Is.EqualTo(.25f));
+            Assert.That((float)typeof(RecoverableOnScreenStick).GetField("recoveryRadiusPixels", Private).GetValue(stick),
+                Is.EqualTo(40f));
+            Assert.That((float)typeof(RecoverableOnScreenStick).GetField("recoveryRadiusCentimeters", Private).GetValue(stick),
+                Is.EqualTo(.8f));
+
+            float expected = Mathf.Max(40f, Screen.dpi > 0f ? Screen.dpi / 2.54f * .8f : 0f);
+            Assert.That(stick.RecoveryRadius, Is.EqualTo(expected).Within(.001f));
+            Assert.That(stick.RecoveryRadius, Is.GreaterThanOrEqualTo(40f));
+        }
+        finally
+        {
+            Object.DestroyImmediate(go);
+        }
+    }
+}
+
+// Lo que guarda "Ajustar recuperación del joystick" en SampleScene (pasa tambien en batch).
+[Category("Integration")]
+public class JoystickRecoverySceneTests : SampleDuelTestFixture
+{
+    [Test]
+    public void SampleScene_Joystick_HasTolerantRecovery()
+    {
+        var stick = All<RecoverableOnScreenStick>();
+        Assert.That(stick.Length, Is.EqualTo(1));
+        Assert.That(Read(stick[0], "recoverySeconds"), Is.EqualTo(.25f));
+        Assert.That(Read(stick[0], "recoveryRadiusPixels"), Is.EqualTo(40f));
+        Assert.That(Read(stick[0], "recoveryRadiusCentimeters"), Is.EqualTo(.8f));
+    }
+
+    private static float Read(RecoverableOnScreenStick stick, string field) =>
+        (float)typeof(RecoverableOnScreenStick).GetField(field, Private).GetValue(stick);
 }

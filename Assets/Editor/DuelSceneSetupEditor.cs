@@ -244,6 +244,59 @@ public static class DuelSceneSetupEditor
         }
     }
 
+    private const string JoystickOperation = "Ajustar recuperación del joystick";
+
+    // Valores de recuperacion del joystick (Tarea C): mas tolerantes para el J6+.
+    private const float JoystickRecoverySeconds = .25f;
+    private const float JoystickRecoveryRadiusPixels = 40f;
+    private const float JoystickRecoveryRadiusCentimeters = .8f;
+
+    [MenuItem("Tools/Miscellaneus/Ajustar recuperación del joystick")]
+    public static void AdjustJoystickRecovery()
+    {
+        var scene = SceneManager.GetActiveScene();
+        if (EditorApplication.isPlayingOrWillChangePlaymode || scene.path != ScenePath ||
+            PrefabStageUtility.GetCurrentPrefabStage() != null)
+        {
+            Debug.LogError("Abre SampleScene como escena activa, fuera de Play y del modo Prefab.");
+            return;
+        }
+        try
+        {
+            ConfigureJoystickRecovery(scene);
+            EditorSceneManager.MarkSceneDirty(scene);
+            Debug.Log("Recuperación del joystick ajustada. Revisa SampleScene y guárdala.");
+        }
+        catch (Exception e)
+        {
+            Debug.LogError($"{JoystickOperation}: {e.Message}");
+        }
+    }
+
+    /// <summary>Entrada para -executeMethod: ajusta el joystick y guarda SampleScene. Lanza si falla.</summary>
+    public static void AdjustJoystickRecoveryInBatch()
+    {
+        var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+        ConfigureJoystickRecovery(scene);
+        if (!EditorSceneManager.SaveScene(scene))
+            throw new InvalidOperationException($"{JoystickOperation}: no se pudo guardar {ScenePath}.");
+        Debug.Log($"{JoystickOperation}: {ScenePath} guardada.");
+    }
+
+    // Solo escribe los tres valores de recuperacion del unico joystick de la escena.
+    private static void ConfigureJoystickRecovery(Scene scene)
+    {
+        var sticks = scene.GetRootGameObjects()
+            .SelectMany(root => root.GetComponentsInChildren<RecoverableOnScreenStick>(true)).ToArray();
+        if (sticks.Length != 1)
+            throw new InvalidOperationException($"Se esperaba un RecoverableOnScreenStick, encontrados {sticks.Length}.");
+        var data = new SerializedObject(sticks[0]);
+        data.FindProperty("recoverySeconds").floatValue = JoystickRecoverySeconds;
+        data.FindProperty("recoveryRadiusPixels").floatValue = JoystickRecoveryRadiusPixels;
+        data.FindProperty("recoveryRadiusCentimeters").floatValue = JoystickRecoveryRadiusCentimeters;
+        data.ApplyModifiedProperties();
+    }
+
     private const string PotionAIOperation = "Integrar IA de pociones";
 
     [MenuItem("Tools/Miscellaneus/Integrar IA de pociones")]

@@ -20,9 +20,12 @@ public sealed class RecoverableOnScreenStick : OnScreenControl
     [SerializeField] private RectTransform touchArea;
     [Tooltip("Recorrido en unidades locales del RectTransform, como en un Canvas escalado.")]
     [SerializeField, Min(1f)] private float movementRange = 50f;
-    [SerializeField, Range(0.02f, 0.3f)] private float recoverySeconds = 0.12f;
-    [Tooltip("Distancia maxima en pixeles de pantalla; provisional para el dispositivo de prueba.")]
+    [Tooltip("Plazo para que el dedo perdido reaparezca. En el J6+ 0,12 s se quedaba corto.")]
+    [SerializeField, Range(0.02f, 0.5f)] private float recoverySeconds = 0.25f;
+    [Tooltip("Distancia minima de reaparicion, en pixeles de pantalla.")]
     [SerializeField, Min(1f)] private float recoveryRadiusPixels = 40f;
+    [Tooltip("Distancia de reaparicion en centimetros reales (segun Screen.dpi); se usa la mayor de las dos.")]
+    [SerializeField, Min(0f)] private float recoveryRadiusCentimeters = 0.8f;
     [Tooltip("Limite horizontal normalizado. Nunca permite capturar la mitad derecha.")]
     [SerializeField, Range(0.05f, 0.5f)] private float leftBoundary = 0.5f;
 
@@ -128,6 +131,14 @@ public sealed class RecoverableOnScreenStick : OnScreenControl
             && (canvas.renderMode == RenderMode.ScreenSpaceOverlay || canvas.worldCamera != null);
     }
 
+    /// <summary>
+    /// Radio de reaparicion en pixeles: el mayor entre el minimo y los centimetros configurados
+    /// convertidos con la densidad de la pantalla (en el J6+, 0,8 cm son unos 85 px).
+    /// Sin dato de densidad (Screen.dpi = 0) se usa el minimo.
+    /// </summary>
+    public float RecoveryRadius => Mathf.Max(recoveryRadiusPixels,
+        Screen.dpi > 0f ? Screen.dpi / 2.54f * recoveryRadiusCentimeters : 0f);
+
     private bool InLeftArea(Vector2 position) => InLeftSide(position)
         && RectTransformUtility.RectangleContainsScreenPoint(touchArea, position, EventCamera);
 
@@ -215,8 +226,7 @@ public sealed class RecoverableOnScreenStick : OnScreenControl
             Trace("plazo expirado antes de evaluar candidatos");
             // Terminar la recuperacion no es un cambio de dispositivo/foco.
             // No ignorar el proximo gesto nuevo con otro baseline.
-            ReleaseGesture();
-            RememberContacts();
+            AdoptLateContactOrRelease();
             return;
         }
 
@@ -255,8 +265,8 @@ public sealed class RecoverableOnScreenStick : OnScreenControl
                     TraceRejection(touch, "inicio anterior al contacto activo");
                     continue;
                 }
-                if ((touch.startPosition.ReadValue() - lastPosition).sqrMagnitude
-                    > recoveryRadiusPixels * recoveryRadiusPixels)
+                float radius = RecoveryRadius;
+                if ((touch.startPosition.ReadValue() - lastPosition).sqrMagnitude > radius * radius)
                 {
                     TraceRejection(touch, "distancia de reaparicion mayor al radio");
                     continue;
@@ -289,6 +299,58 @@ public sealed class RecoverableOnScreenStick : OnScreenControl
             // Nunca extrapolar movimiento mientras no haya contacto verificable.
             SendMovement(Vector2.zero);
         }
+        // Durante la recuperacion NO se recuerdan los contactos: los que aparecen en el hueco
+        // (aunque se rechacen ahora por distancia) siguen siendo nuevos y pueden adoptarse
+        // al expirar. Antes se recordaban y el pulgar quedaba ignorado hasta levantarlo.
+        if (state != GestureState.RecoveryPending)
+            RememberContacts();
+    }
+
+    /// <summary>
+    /// Al expirar la recuperacion: si hay UN unico dedo que aparecio durante el hueco en la mitad
+    /// izquierda, se adopta sin exigir la caja de inicio. Si reaparecio cerca (dentro del radio)
+    /// es el mismo pulgar y conserva el origen; si no, empieza un gesto nuevo con su propio origen
+    /// (no hereda el movimiento anterior). Con varios es ambiguo; sin ninguno, se libera.
+    /// </summary>
+    private void AdoptLateContactOrRelease()
+    {
+        TouchControl late = null;
+        int count = 0;
+        foreach (var touch in screen.touches)
+        {
+            // IsNew compara con los contactos del ultimo muestreo activo, antes de la perdida.
+            if (!touch.press.isPressed || !IsNew(touch) || touch.startTime.ReadValue() < activeStart)
+                continue;
+            if (!InLeftSide(touch.startPosition.ReadValue()) || !InLeftSide(touch.position.ReadValue()))
+                continue;
+            late = touch;
+            count++;
+        }
+
+        if (count > 1)
+        {
+            Trace("multiples candidatos al expirar: recuperacion ambigua");
+            Clear();
+            return;
+        }
+        if (late == null)
+        {
+            ReleaseGesture();
+            RememberContacts();
+            return;
+        }
+
+        Vector2 start = late.startPosition.ReadValue();
+        float radius = RecoveryRadius;
+        bool samePlace = (start - lastPosition).sqrMagnitude <= radius * radius;
+        Trace(samePlace ? "adopcion tardia: conserva el origen" : "adopcion tardia: gesto nuevo", late);
+        if (!samePlace)
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(touchArea, start, EventCamera, out origin);
+        activeId = late.touchId.ReadValue();
+        activeStart = late.startTime.ReadValue();
+        lastPosition = late.position.ReadValue();
+        state = GestureState.Active;
+        WriteMovement(lastPosition);
         RememberContacts();
     }
 
