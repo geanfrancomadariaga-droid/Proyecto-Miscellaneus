@@ -98,5 +98,6 @@ Reported by the developer; re-verify before relying on it.
 - Ingredient respawn (decided 30/11/2026): each pickup respawns after 30 s; timers live in the session and keep running while the player is in the Shop or Alchemy (GDD §3.1). To be implemented in the map task.
 - Map layout (decided 30/11/2026): 54×30, start at the top, duel at the bottom, shop on the left edge, Fuego top-right, Escarcha top-left, Savia bottom-right (3 points each). Keep the area around the start (y 8–12, to the right of the start) free of obstacles: several tests place rivals there.
 - Delivery date: 3/12/2026.
+- Persecución en DueloCercano (desviación del GDD tras la prueba manual: un rival quieto se sentía como un fallo); el frenesí la acelera ×1,5.
 - Open decisions (do not invent rules): initial charges, whether challenging a rival requires crafting first.
 - Work in small tasks (max 45 min). Do not start a new task until the developer approves the previous one.

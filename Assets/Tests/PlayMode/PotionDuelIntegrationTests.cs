@@ -141,7 +141,6 @@ public class PotionDuelIntegrationTests : SampleDuelTestFixture
         enemy.transform.position = player.transform.position + Vector3.down;
         Physics2D.SyncTransforms();
         Click("MeleeButtonX");
-        EnterFrenzy(enemy); // T21c: solo persigue en PersecucionFrenetica
         // Dentro del radio exterior (5): fuera de el ya no persigue.
         enemy.transform.position = player.transform.position + Vector3.right * 4f;
         Physics2D.SyncTransforms();
@@ -259,7 +258,6 @@ public class PotionDuelIntegrationTests : SampleDuelTestFixture
         enemy.transform.position = player.transform.position + Vector3.down;
         Physics2D.SyncTransforms();
         Click("MeleeButtonX");
-        EnterFrenzy(enemy); // T21c: solo persigue en PersecucionFrenetica
         AimRight();
         player.transform.position = destination;
         enemy.transform.position = destination;

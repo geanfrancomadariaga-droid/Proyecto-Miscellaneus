@@ -1,8 +1,10 @@
 using UnityEngine;
 
 /// <summary>
-/// Persigue solo en PersecucionFrenetica (GDD 7.1) y mientras el jugador siga dentro del radio
-/// exterior; fuera de el deja de perseguir. No decide estados ni aplica dano.
+/// Persigue en DueloCercano y en PersecucionFrenetica (en frenesi, mas rapido) mientras el
+/// jugador siga dentro del radio exterior; fuera de el deja de perseguir. No decide estados ni
+/// aplica dano. Desviacion del GDD tras la prueba manual: en DueloCercano un rival quieto se
+/// sentia como un fallo.
 /// </summary>
 [RequireComponent(typeof(Rigidbody2D), typeof(Health), typeof(EnemyCombatState))]
 [RequireComponent(typeof(EnemyMeleeTelegraph))]
@@ -12,6 +14,8 @@ public sealed class EnemyChaseMovement : MonoBehaviour
     [Tooltip("Transform del Player que contiene Health, o de uno de sus hijos.")]
     [SerializeField] private Transform player;
     [SerializeField, Min(0f)] private float chaseSpeed = 2f;
+    [Tooltip("Multiplicador de velocidad en PersecucionFrenetica.")]
+    [SerializeField, Min(0f)] private float frenzySpeedMultiplier = 1.5f;
     [Tooltip("Distancia entre centros en XY, en unidades del mundo.")]
     [SerializeField, Min(0f)] private float stoppingDistance = 1.05f;
     [Tooltip("Radio exterior: fuera de el, deja de perseguir.")]
@@ -48,7 +52,7 @@ public sealed class EnemyChaseMovement : MonoBehaviour
 
         if (!isActiveAndEnabled || body == null || health == null || health.IsDead ||
             combatState == null || !combatState.isActiveAndEnabled ||
-            combatState.CurrentState != EnemyCombatState.Mode.PersecucionFrenetica ||
+            combatState.CurrentState == EnemyCombatState.Mode.AtaqueConPociones ||
             telegraph == null || telegraph.IsWarning || player == null ||
             !player.gameObject.activeInHierarchy || playerHealth == null || playerHealth.IsDead)
         {
@@ -68,8 +72,13 @@ public sealed class EnemyChaseMovement : MonoBehaviour
         float distance = Mathf.Max(0f, stoppingDistance);
         body.linearVelocity = offset.sqrMagnitude <= distance * distance
             ? Vector2.zero
-            : offset.normalized * (Mathf.Max(0f, chaseSpeed) * (effects != null ? effects.SpeedFactor : 1f));
+            : offset.normalized * (Speed * (effects != null ? effects.SpeedFactor : 1f));
     }
+
+    // Velocidad normal en DueloCercano; en PersecucionFrenetica, multiplicada (x1,5).
+    private float Speed => Mathf.Max(0f, chaseSpeed) *
+        (combatState.CurrentState == EnemyCombatState.Mode.PersecucionFrenetica
+            ? Mathf.Max(0f, frenzySpeedMultiplier) : 1f);
 
     private void StopMovement()
     {
