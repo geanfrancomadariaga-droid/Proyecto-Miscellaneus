@@ -4,6 +4,8 @@ Juego móvil 2D de **fantasía oscura**, con **alquimia** y **combate cenital**.
 
 **Objetivo:** ganar los tres duelos seguidos. Si caes en cualquiera de ellos, la partida empieza de cero.
 
+▶️ **[Ver el video demo en YouTube](https://youtu.be/K9FnldNl8c4)** · 📦 **[Descargar el APK](https://github.com/geanfrancomadariaga-droid/Proyecto-Miscellaneus/releases)**
+
 **Arte propio:** el jugador, con caminata animada en 4 direcciones, y los ingredientes (baya de fuego, baya de escarcha y savia) son pixel art de Geanfranco Madariaga, hecho con Aseprite. Los rivales y la bomba siguen usando arte provisional. El mapa y la bruja usan el tileset de Kenney. El inventario completo está en [`docs/ARTE.md`](docs/ARTE.md).
 
 ## Capturas
@@ -25,7 +27,7 @@ Capturas tomadas en un Samsung Galaxy J6+ (1480×720).
 | ![Tienda](docs/capturas/tienda.png) | ![Alquimia](docs/capturas/alquimia.png) | ![Derrota](docs/capturas/derrota.png) |
 | La bruja explica la gramática de las pociones. | La mesa de alquimia elaborando una Bomba de Fuego. | Al caer en un duelo, la partida termina y empieza de cero. |
 
-- **Video:** [ENLACE_VIDEO]
+- **Video demo (YouTube):** https://youtu.be/K9FnldNl8c4
 - **Descarga del APK:** en [GitHub Releases](https://github.com/geanfrancomadariaga-droid/Proyecto-Miscellaneus/releases)
 
 ## Cómo se juega
