@@ -30037,6 +30037,7 @@ GameObject:
   - component: {fileID: 2138918610}
   - component: {fileID: 2138918611}
   - component: {fileID: 2138918612}
+  - component: {fileID: 2138918613}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -30093,7 +30094,7 @@ SpriteRenderer:
   m_SortingLayer: 0
   m_SortingOrder: 0
   m_MaskInteraction: 0
-  m_Sprite: {fileID: 7482667652216324306, guid: 311925a002f4447b3a28927169b83ea6, type: 3}
+  m_Sprite: {fileID: -9023563516456643691, guid: d53d1d39cf4d5b14e83a85bbff6bf427, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0
@@ -30337,6 +30338,30 @@ MonoBehaviour:
   target: {fileID: 2138918599}
   effects: {fileID: 2138918610}
   slowColor: {r: 0.6, g: 0.85, b: 1, a: 1}
+--- !u!114 &2138918613
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2138918598}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e2584dbd02faa3e40a743aa0ca716a6f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Miscellaneus.Game::PlayerWalkAnimation
+  target: {fileID: 2138918599}
+  controller: {fileID: 2138918603}
+  front:
+  - {fileID: -9023563516456643691, guid: d53d1d39cf4d5b14e83a85bbff6bf427, type: 3}
+  - {fileID: 5256218168261023067, guid: d53d1d39cf4d5b14e83a85bbff6bf427, type: 3}
+  - {fileID: 6860518123562623768, guid: d53d1d39cf4d5b14e83a85bbff6bf427, type: 3}
+  - {fileID: 7835080214340255465, guid: d53d1d39cf4d5b14e83a85bbff6bf427, type: 3}
+  up: []
+  left: []
+  right: []
+  idle: {fileID: 0}
+  framesPerSecond: 8
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

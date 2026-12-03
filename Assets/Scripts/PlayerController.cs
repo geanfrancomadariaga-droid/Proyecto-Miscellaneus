@@ -13,6 +13,9 @@ public class PlayerController : MonoBehaviour
     private InputAction moveAction;
     private Vector2 movementInput;
 
+    /// <summary>Entrada de movimiento de este frame (magnitud hasta 1). La lee la animación.</summary>
+    public Vector2 MovementInput => movementInput;
+
     // Antes de moverse por primera vez, el jugador mira hacia abajo.
     public Vector2 LastMovementDirection { get; private set; } = Vector2.down;
 
