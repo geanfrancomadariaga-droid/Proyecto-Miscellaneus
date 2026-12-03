@@ -76,12 +76,22 @@ Pure C# classes (no `MonoBehaviour`) contain the testable rules; MonoBehaviours 
 - You may run PlayMode tests from the command line without asking, using `C:\Unity\TestResults\` as the scratch folder. If the Editor has the project open, the command fails: tell the developer to close it instead of retrying.
 - Report real totals from the XML. Previous totals (e.g. "701") are historical.
 
-## Progress (updated 30/11/2026)
+## Progress (updated 03/12/2026)
 
-Reported by the developer; re-verify before relying on it.
+Reported by the developer; re-verify before relying on it. Everything below is on `main` and `wip/sprint48-efectos-incompletos` (both at `addbe2b`).
 
 - Done and verified: tasks T1–T16, camera (T12b), Alchemy table (T13, T14), forest map (M1 `88bd17e`, M2 `8356921`, M3 `f90dd0b`).
-- Pending: manual test of the full map; witch dialogue in the Shop (T15); `Resultado` screen with defeat and restart (T18); APK on the Samsung J6+; README; video.
+- Done and manually tested (Editor; items marked J6+ also on the Samsung J6+):
+  - `Resultado` screen with defeat, victory and restart (T18 `55ffa4e`).
+  - Witch dialogue in the Shop: stage-based hints, visual-novel layout, typewriter, intro sequence (T15 `867cfad`, T15b `ede84f7`, T15c `4eaa4b7`).
+  - Background music (T20 `56d2ad0`) and sound effects (T23 `c31a940`; developer-made SFX in `Assets/Audio/SFX`).
+  - Enemy AI per GDD 7.1/7.2: Fire, Frost (own slow 0.5 × 2.5 s, blue tint), Sap, aggression and frenzy; chase in DueloCercano as a deliberate deviation (T21a–c, `fcd0961`..`2153d03`).
+  - Rounded forest border with a RuleTile (T22 `059be6f`).
+  - Joystick recovery when pressing another button (`1d77662`, J6+).
+  - Player walk animation in 4 directions and ingredient sprites, developer art (T24–T26 `769486e`, `b6dda98`, `2f60776`, `addbe2b`, J6+).
+  - README and art inventory `docs/ARTE.md` (`826a92b`, `bd7ca3a`).
+- Batch test reference: **70** known failures (47 `MovementTouchRegressionTests` + 23 `PotionAimInputTests`), listed by name in `C:\Unity\TestResults\baseline-failed.txt` (previous 64 in `baseline-failed-64.txt`). They need a focused window; run them in the Editor Test Runner.
+- Pending: README placeholders (video link, AI tool, music title/author/license) and screenshots in `docs/capturas/`; APK in GitHub Releases; video. Still provisional art: rivals, shop door, rival marker and bombs (Unity `Square.png`).
 
 ## Current plan: multi-scene migration (decided 29/11/2026)
 
