@@ -1,6 +1,9 @@
 using UnityEngine;
 
-/// <summary>Persigue en duelo cercano; no decide estados ni aplica dano.</summary>
+/// <summary>
+/// Persigue solo en PersecucionFrenetica (GDD 7.1) y mientras el jugador siga dentro del radio
+/// exterior; fuera de el deja de perseguir. No decide estados ni aplica dano.
+/// </summary>
 [RequireComponent(typeof(Rigidbody2D), typeof(Health), typeof(EnemyCombatState))]
 [RequireComponent(typeof(EnemyMeleeTelegraph))]
 [DisallowMultipleComponent]
@@ -11,6 +14,10 @@ public sealed class EnemyChaseMovement : MonoBehaviour
     [SerializeField, Min(0f)] private float chaseSpeed = 2f;
     [Tooltip("Distancia entre centros en XY, en unidades del mundo.")]
     [SerializeField, Min(0f)] private float stoppingDistance = 1.05f;
+    [Tooltip("Radio exterior: fuera de el, deja de perseguir.")]
+    [SerializeField, Min(0.1f)] private float outerRadius = 5f;
+    [Tooltip("Histeresis: sale del radio exterior solo al superar radio + margen.")]
+    [SerializeField, Min(0f)] private float outerExitMargin = .3f;
 
     private Rigidbody2D body;
     private PotionCombatEffects effects;
@@ -19,6 +26,7 @@ public sealed class EnemyChaseMovement : MonoBehaviour
     private EnemyMeleeTelegraph telegraph;
     private Transform cachedPlayer;
     private Health playerHealth;
+    private readonly RangeWithHysteresis outerRange = new RangeWithHysteresis();
 
     private void Awake()
     {
@@ -40,15 +48,23 @@ public sealed class EnemyChaseMovement : MonoBehaviour
 
         if (!isActiveAndEnabled || body == null || health == null || health.IsDead ||
             combatState == null || !combatState.isActiveAndEnabled ||
-            combatState.CurrentState != EnemyCombatState.Mode.DueloCercano ||
+            combatState.CurrentState != EnemyCombatState.Mode.PersecucionFrenetica ||
             telegraph == null || telegraph.IsWarning || player == null ||
             !player.gameObject.activeInHierarchy || playerHealth == null || playerHealth.IsDead)
         {
+            outerRange.Reset();
             StopMovement();
             return;
         }
 
         Vector2 offset = (Vector2)player.position - body.position;
+        // Fuera del radio exterior deja de perseguir (con histeresis para no oscilar en el borde).
+        if (!outerRange.Update(offset.magnitude, outerRadius, outerExitMargin))
+        {
+            StopMovement();
+            return;
+        }
+
         float distance = Mathf.Max(0f, stoppingDistance);
         body.linearVelocity = offset.sqrMagnitude <= distance * distance
             ? Vector2.zero

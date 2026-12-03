@@ -611,7 +611,6 @@ MonoBehaviour:
   meleeRange: 1.2
   zoneWidth: 0.8
   warningSeconds: 0.6
-  recoverySeconds: 1.8
   sortingOrder: 20
 --- !u!114 &192523335
 MonoBehaviour:
@@ -626,6 +625,13 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Miscellaneus.Game::EnemyCombatState
   playerAttack: {fileID: 300000042}
+  nearRadius: 1.2
+  nearExitMargin: 0.15
+  resetSeconds: 4.5
+  frenzyAttacks: 5
+  earlyCooldown: 1.8
+  midCooldown: 1.4
+  maxCooldown: 1
 --- !u!114 &192523336
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -673,6 +679,8 @@ MonoBehaviour:
   player: {fileID: 2138918600}
   chaseSpeed: 2
   stoppingDistance: 1.05
+  outerRadius: 5
+  outerExitMargin: 0.3
 --- !u!50 &192523339
 Rigidbody2D:
   serializedVersion: 5
@@ -861,11 +869,17 @@ MonoBehaviour:
     frostCooldown: 5
     frostSlowFactor: 0.5
     frostSlowSeconds: 2.5
+    sapEnabled: 0
+    sapHealthThreshold: 0.5
+    sapHeal: 15
+    sapCooldown: 15
+    sapPreparationSeconds: 0.8
   projectileSprite: {fileID: 7482667652216324306, guid: 311925a002f4447b3a28927169b83ea6, type: 3}
   projectileColor: {r: 0.745283, g: 0.745283, b: 0.745283, a: 1}
   projectileScale: 0.25
   fireColor: {r: 1, g: 0.45, b: 0.1, a: 1}
   frostColor: {r: 0.2, g: 0.9, b: 1, a: 1}
+  sapColor: {r: 0.3, g: 1, b: 0.35, a: 1}
   sortingOrder: 15
 --- !u!1 &219753602
 GameObject:
@@ -1619,6 +1633,13 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Miscellaneus.Game::EnemyCombatState
   playerAttack: {fileID: 300000042}
+  nearRadius: 1.2
+  nearExitMargin: 0.15
+  resetSeconds: 4.5
+  frenzyAttacks: 5
+  earlyCooldown: 1.8
+  midCooldown: 1.4
+  maxCooldown: 1
 --- !u!114 &300000037
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1635,7 +1656,6 @@ MonoBehaviour:
   meleeRange: 1.2
   zoneWidth: 0.8
   warningSeconds: 0.6
-  recoverySeconds: 1.8
   sortingOrder: 20
 --- !u!114 &300000038
 MonoBehaviour:
@@ -1837,6 +1857,8 @@ MonoBehaviour:
   player: {fileID: 2138918600}
   chaseSpeed: 2
   stoppingDistance: 1.05
+  outerRadius: 5
+  outerExitMargin: 0.3
 --- !u!114 &300000044
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1878,11 +1900,17 @@ MonoBehaviour:
     frostCooldown: 5
     frostSlowFactor: 0.5
     frostSlowSeconds: 2.5
+    sapEnabled: 0
+    sapHealthThreshold: 0.5
+    sapHeal: 15
+    sapCooldown: 15
+    sapPreparationSeconds: 0.8
   projectileSprite: {fileID: 7482667652216324306, guid: 311925a002f4447b3a28927169b83ea6, type: 3}
   projectileColor: {r: 0.745283, g: 0.745283, b: 0.745283, a: 1}
   projectileScale: 0.25
   fireColor: {r: 1, g: 0.45, b: 0.1, a: 1}
   frostColor: {r: 0.2, g: 0.9, b: 1, a: 1}
+  sapColor: {r: 0.3, g: 1, b: 0.35, a: 1}
   sortingOrder: 15
 --- !u!1 &331320438
 GameObject:
@@ -20004,6 +20032,8 @@ MonoBehaviour:
   player: {fileID: 2138918600}
   chaseSpeed: 2
   stoppingDistance: 1.05
+  outerRadius: 5
+  outerExitMargin: 0.3
 --- !u!50 &751599567
 Rigidbody2D:
   serializedVersion: 5
@@ -20077,7 +20107,6 @@ MonoBehaviour:
   meleeRange: 1.2
   zoneWidth: 0.8
   warningSeconds: 0.6
-  recoverySeconds: 1.8
   sortingOrder: 20
 --- !u!114 &751599571
 MonoBehaviour:
@@ -20092,6 +20121,13 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Miscellaneus.Game::EnemyCombatState
   playerAttack: {fileID: 300000042}
+  nearRadius: 1.2
+  nearExitMargin: 0.15
+  resetSeconds: 4.5
+  frenzyAttacks: 5
+  earlyCooldown: 1.8
+  midCooldown: 1.4
+  maxCooldown: 1
 --- !u!114 &751599572
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -20266,11 +20302,17 @@ MonoBehaviour:
     frostCooldown: 4.5
     frostSlowFactor: 0.5
     frostSlowSeconds: 2.5
+    sapEnabled: 1
+    sapHealthThreshold: 0.5
+    sapHeal: 15
+    sapCooldown: 15
+    sapPreparationSeconds: 0.8
   projectileSprite: {fileID: 7482667652216324306, guid: 311925a002f4447b3a28927169b83ea6, type: 3}
   projectileColor: {r: 0.745283, g: 0.745283, b: 0.745283, a: 1}
   projectileScale: 0.25
   fireColor: {r: 1, g: 0.45, b: 0.1, a: 1}
   frostColor: {r: 0.2, g: 0.9, b: 1, a: 1}
+  sapColor: {r: 0.3, g: 1, b: 0.35, a: 1}
   sortingOrder: 15
 --- !u!1 &755377081
 GameObject:

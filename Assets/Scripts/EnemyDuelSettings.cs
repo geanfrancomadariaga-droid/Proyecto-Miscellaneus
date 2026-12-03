@@ -33,6 +33,15 @@ public sealed class EnemyDuelSettings
     [Range(0f, 1f)] public float frostSlowFactor = .5f;
     [Tooltip("Segundos de ralentizacion de la Escarcha del rival.")]
     [Min(0f)] public float frostSlowSeconds = 2.5f;
+    [Tooltip("El rival puede curarse con Savia (duelo 3).")]
+    public bool sapEnabled;
+    [Tooltip("Se cura si su vida es menor o igual a esta fraccion del maximo.")]
+    [Range(0f, 1f)] public float sapHealthThreshold = .5f;
+    [Min(1)] public int sapHeal = 15;
+    [Tooltip("Cooldown de la Savia, desde que cura hasta que puede empezar a preparar otra.")]
+    [Min(0f)] public float sapCooldown = 15f;
+    [Tooltip("Preparacion visible; un golpe del jugador durante ella la interrumpe.")]
+    [Min(0f)] public float sapPreparationSeconds = .8f;
 
     /// <summary>Tiempo desde que empieza a preparar hasta que lanza.</summary>
     public float PreparationSeconds => Mathf.Max(0f, trackingSeconds) + Mathf.Max(0f, warningSeconds);
@@ -48,7 +57,8 @@ public sealed class EnemyDuelSettings
             sharedCooldown = new[] { 2.5f, 2.2f, 2.0f }[index],
             // Duelo 1: solo Fuego. Duelo 2: Fuego y Escarcha. Duelo 3: ademas Savia (T21c).
             frostEnabled = index >= 1,
-            frostCooldown = new[] { 5f, 5f, 4.5f }[index]
+            frostCooldown = new[] { 5f, 5f, 4.5f }[index],
+            sapEnabled = index == 2
         };
     }
 }

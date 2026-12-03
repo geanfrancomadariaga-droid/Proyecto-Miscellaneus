@@ -119,6 +119,73 @@ public class EnemyPotionDecisionTests
 
         Assert.That(EnemyPotionDecision.Decide(context), Is.EqualTo(EnemyPotionAction.Ninguna));
     }
+
+    // ---- Savia (T21c) ----
+
+    private static EnemyPotionContext SapReady()
+    {
+        var context = FrostReady();
+        context.SapAvailable = true;
+        context.SapHealthThreshold = .5f;
+        context.HealthFraction = .5f;
+        return context;
+    }
+
+    [Test]
+    public void LowHealth_SapHasPriority_EvenOutOfRangeAndWithSharedCooldown()
+    {
+        var context = SapReady();
+        context.PlayerInOuterRange = false;
+        context.SharedCooldownRemaining = 2f;
+
+        Assert.That(EnemyPotionDecision.Decide(context), Is.EqualTo(EnemyPotionAction.Savia));
+    }
+
+    [Test]
+    public void HealthAboveHalf_NoSap()
+    {
+        var context = SapReady();
+        context.HealthFraction = .51f;
+
+        Assert.That(EnemyPotionDecision.Decide(context), Is.EqualTo(EnemyPotionAction.Escarcha));
+    }
+
+    [Test]
+    public void SapCooldown_NoSap()
+    {
+        var context = SapReady();
+        context.SapCooldownRemaining = .1f;
+
+        Assert.That(EnemyPotionDecision.Decide(context), Is.EqualTo(EnemyPotionAction.Escarcha));
+    }
+
+    [Test]
+    public void SapNotAvailable_Duels1And2_NoSap()
+    {
+        var context = SapReady();
+        context.SapAvailable = false;
+
+        Assert.That(EnemyPotionDecision.Decide(context), Is.EqualTo(EnemyPotionAction.Escarcha));
+    }
+
+    [TestCase(EnemyCombatState.Mode.DueloCercano)]
+    [TestCase(EnemyCombatState.Mode.PersecucionFrenetica)]
+    public void SapOnlyInPotionMode(EnemyCombatState.Mode mode)
+    {
+        var context = SapReady();
+        context.Mode = mode;
+
+        Assert.That(EnemyPotionDecision.Decide(context), Is.EqualTo(EnemyPotionAction.Ninguna));
+    }
+
+    [Test]
+    public void Busy_NoSapEither()
+    {
+        var context = SapReady();
+        context.Busy = true;
+
+        Assert.That(EnemyPotionDecision.Decide(context), Is.EqualTo(EnemyPotionAction.Ninguna));
+    }
 }
 
 [Category("Unit")]
@@ -163,6 +230,11 @@ public class EnemyDuelSettingsTests
         Assert.That(settings.frostEnabled, Is.EqualTo(frost), "Duelo 1 solo Fuego.");
         Assert.That(settings.frostSlowFactor, Is.EqualTo(.5f));
         Assert.That(settings.frostSlowSeconds, Is.EqualTo(2.5f));
+        Assert.That(settings.sapEnabled, Is.EqualTo(duel == 3), "Savia solo en el duelo 3.");
+        Assert.That(settings.sapHealthThreshold, Is.EqualTo(.5f));
+        Assert.That(settings.sapHeal, Is.EqualTo(15));
+        Assert.That(settings.sapCooldown, Is.EqualTo(15f));
+        Assert.That(settings.sapPreparationSeconds, Is.EqualTo(.8f));
         if (frost)
             Assert.That(settings.frostCooldown, Is.EqualTo(frostCooldown));
 

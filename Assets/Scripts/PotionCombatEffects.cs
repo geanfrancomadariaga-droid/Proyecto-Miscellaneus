@@ -42,13 +42,22 @@ public sealed class PotionCombatEffects : MonoBehaviour
     {
         if (formula == null || !CanReceive || (!isPlayer && formula.Base == PotionBase.Vial)) return;
         if (formula.Effect == PotionEffect.Savia)
-        {
-            int previous = health.CurrentHealth;
-            health.Heal(isPlayer ? 10 : 15);
-            lastHealing = health.CurrentHealth - previous;
-            showHealingUntil = Time.timeAsDouble + 1.5;
-        }
+            Heal(isPlayer ? 10 : 15);
         else timers.Apply(formula, Time.timeAsDouble);
+    }
+
+    /// <summary>
+    /// Cura sin pasar del maximo y muestra la curacion durante 1,5 s (la usa tambien la Savia
+    /// del rival, con su propia cantidad). Devuelve lo que curo de verdad.
+    /// </summary>
+    internal int Heal(int amount)
+    {
+        if (!CanReceive) return 0;
+        int previous = health.CurrentHealth;
+        health.Heal(amount);
+        lastHealing = health.CurrentHealth - previous;
+        showHealingUntil = Time.timeAsDouble + 1.5;
+        return lastHealing;
     }
 
     /// <summary>

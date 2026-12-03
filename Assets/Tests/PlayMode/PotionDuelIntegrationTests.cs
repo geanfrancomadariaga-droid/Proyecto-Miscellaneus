@@ -141,7 +141,9 @@ public class PotionDuelIntegrationTests : SampleDuelTestFixture
         enemy.transform.position = player.transform.position + Vector3.down;
         Physics2D.SyncTransforms();
         Click("MeleeButtonX");
-        enemy.transform.position = player.transform.position + Vector3.right * 5f;
+        EnterFrenzy(enemy); // T21c: solo persigue en PersecucionFrenetica
+        // Dentro del radio exterior (5): fuera de el ya no persigue.
+        enemy.transform.position = player.transform.position + Vector3.right * 4f;
         Physics2D.SyncTransforms();
         var body = enemy.GetComponent<Rigidbody2D>();
         var chase = enemy.GetComponent<EnemyChaseMovement>();
@@ -257,14 +259,16 @@ public class PotionDuelIntegrationTests : SampleDuelTestFixture
         enemy.transform.position = player.transform.position + Vector3.down;
         Physics2D.SyncTransforms();
         Click("MeleeButtonX");
+        EnterFrenzy(enemy); // T21c: solo persigue en PersecucionFrenetica
         AimRight();
         player.transform.position = destination;
         enemy.transform.position = destination;
         All<BombProjectile>().Single().Advance(1f);
         var opponent = enemy.GetComponent<PotionCombatEffects>();
         Assert.That(PlayerEffects.SpeedFactor, Is.EqualTo(.75f));
-        // Fuera del alcance cuerpo a cuerpo, la IA persigue durante toda la medida.
-        enemy.transform.position = destination + Vector3.right * 15f;
+        // Fuera del alcance cuerpo a cuerpo pero dentro del radio exterior (5), la IA persigue
+        // durante toda la medida (a 2 x 0,75 u/s no llega a la distancia de parada).
+        enemy.transform.position = destination + Vector3.right * 4.5f;
         Physics2D.SyncTransforms();
         sequence.Pause();
         yield return new WaitForSecondsRealtime(1.6f);

@@ -243,7 +243,8 @@ public class EnemyMeleeTelegraphTests
         EnterDuel();
         Set(telegraph, "meleeRange", 2f);
         Set(telegraph, "warningSeconds", 0.25f);
-        Set(telegraph, "recoverySeconds", 3f);
+        // La espera ya no es del telegraph: la da la agresividad de EnemyCombatState (T21c).
+        Set(state, "earlyCooldown", 3f);
         player.transform.position = enemy.transform.position + Vector3.right * 1.5f;
         Tick(10f);
         AssertVisible(true);
@@ -264,5 +265,48 @@ public class EnemyMeleeTelegraphTests
         Assert.That(zone == null, Is.True);
         Assert.That(sprite == null, Is.True);
         Assert.That(texture == null, Is.True);
+    }
+
+    // ---- T21c: agresividad ----
+
+    [Test]
+    public void Cooldowns_FollowAggression_AndFifthAttackStartsFrenzy()
+    {
+        EnterDuel();
+        float[] expected = { 1.8f, 1.8f, 1.4f, 1.4f, 1.0f, 1.0f };
+        Tick(10f);
+        for (int n = 1; n <= expected.Length; n++)
+        {
+            float ends = Read<float>("warningEndsAt");
+            float next = Read<float>("nextWarningAt");
+            Assert.That(next - ends, Is.EqualTo(expected[n - 1]).Within(0.0001f), $"Tras el ataque {n}");
+            Tick(ends);
+            // Sin EnemyMeleeStrike todos fallan: cuentan igual.
+            Assert.That(state.MeleeAttacksExecuted, Is.EqualTo(n));
+            Assert.That(state.CurrentState, Is.EqualTo(n >= 5
+                ? EnemyCombatState.Mode.PersecucionFrenetica : EnemyCombatState.Mode.DueloCercano));
+            Tick(next);
+            AssertVisible(true); // tambien avisa en PersecucionFrenetica
+        }
+    }
+
+    [Test]
+    public void CanceledWarning_DoesNotCountAsAttack()
+    {
+        EnterDuel();
+        Tick(10f);
+        telegraph.enabled = false;
+        telegraph.enabled = true;
+
+        Assert.That(state.MeleeAttacksExecuted, Is.Zero);
+    }
+
+    [Test]
+    public void PotionMode_NeverWarns()
+    {
+        Tick(10f);
+
+        AssertVisible(false);
+        Assert.That(state.CurrentState, Is.EqualTo(EnemyCombatState.Mode.AtaqueConPociones));
     }
 }

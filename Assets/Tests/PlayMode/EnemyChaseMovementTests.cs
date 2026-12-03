@@ -79,9 +79,18 @@ public class EnemyChaseMovementTests
         Physics2D.SyncTransforms();
     }
 
-    private void StartChasing()
+    // Agresividad maxima: el 5.º ataque cercano ejecutado pasa a PersecucionFrenetica (T21c).
+    private void EnterFrenzy()
     {
         EnterDuel();
+        for (int i = 0; i < 5; i++)
+            state.RegisterMeleeAttack();
+        Assert.That(state.CurrentState, Is.EqualTo(EnemyCombatState.Mode.PersecucionFrenetica));
+    }
+
+    private void StartChasing()
+    {
+        EnterFrenzy();
         MovePlayer(Vector2.right * 5f);
         Step();
         Assert.That(body.linearVelocity, Is.EqualTo(Vector2.right * 2f));
@@ -107,7 +116,7 @@ public class EnemyChaseMovementTests
     [UnityTest]
     public IEnumerator Duel_PhysicsStepsBringEnemyCloser()
     {
-        EnterDuel();
+        EnterFrenzy();
         MovePlayer(Vector2.right * 5f);
         float before = Vector2.Distance(body.position, player.transform.position);
         // No se invoca FixedUpdate manualmente: Unity mueve el Rigidbody2D.
@@ -173,11 +182,11 @@ public class EnemyChaseMovementTests
     }
 
     [TestCase(EnemyCombatState.Mode.AtaqueConPociones)]
-    [TestCase(EnemyCombatState.Mode.PersecucionFrenetica)]
+    [TestCase(EnemyCombatState.Mode.DueloCercano)]
     public void LeavingDuel_ClearsVelocity(EnemyCombatState.Mode mode)
     {
         StartChasing();
-        // No hay transicion publica de salida todavia: simular solo en la prueba.
+        // Fuera de PersecucionFrenetica no persigue (DueloCercano tampoco, T21c).
         Set(state, "currentState", mode);
         AssertStopped();
     }
@@ -318,5 +327,34 @@ public class EnemyChaseMovementTests
         Assert.That(defeat.IsDefeated, Is.True);
         Assert.That(events, Is.EqualTo(1));
         Assert.That(state.enabled || telegraph.enabled || strike.enabled || attack.enabled, Is.False);
+    }
+
+    // ---- T21c: persecucion solo frenetica y dentro del radio exterior ----
+
+    [Test]
+    public void CloseDuel_DoesNotChase()
+    {
+        EnterDuel();
+        MovePlayer(Vector2.right * 3f);
+
+        AssertStopped();
+    }
+
+    [Test]
+    public void Frenzy_LeavesOuterRadius_StopsChasing_WithHysteresis()
+    {
+        StartChasing(); // jugador a 5: dentro del radio exterior
+        MovePlayer(Vector2.right * 5.25f);
+        Step();
+        Assert.That(body.linearVelocity, Is.EqualTo(Vector2.right * 2f), "Dentro del margen: sigue.");
+
+        MovePlayer(Vector2.right * 5.4f);
+        AssertStopped();
+
+        MovePlayer(Vector2.right * 5.2f);
+        AssertStopped(); // para volver a perseguir tiene que entrar a 5
+        MovePlayer(Vector2.right * 4.9f);
+        Step();
+        Assert.That(body.linearVelocity, Is.EqualTo(Vector2.right * 2f));
     }
 }

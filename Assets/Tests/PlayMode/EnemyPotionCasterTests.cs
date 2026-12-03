@@ -338,4 +338,116 @@ public class EnemyPotionCasterTests
 
         Assert.That(effects.IsSlowed, Is.False);
     }
+
+    // ---- Savia (T21c) ----
+
+    private void HitRival() =>
+        typeof(EnemyCombatState).GetMethod("OnHitConfirmed", Private).Invoke(combat, new object[] { rival });
+
+    private void Duel3AtHalfHealth()
+    {
+        Set("settings", EnemyDuelSettings.ForDuel(3));
+        rival.TakeDamage(rival.MaxHealth / 2);
+    }
+
+    [Test]
+    public void Duel3_LowHealth_PreparesSapOnItself_ThenHeals15()
+    {
+        Duel3AtHalfHealth();
+        MovePlayer(8f, 0f); // la Savia no necesita al jugador cerca
+
+        Run(.1f);
+        Assert.That(caster.CurrentEffect, Is.EqualTo(PotionEffect.Savia));
+        Assert.That(caster.MarkerVisible, Is.True);
+        Assert.That(caster.MarkerPosition, Is.EqualTo((Vector2)rivalObject.transform.position));
+        Assert.That(caster.MarkerColor.g, Is.GreaterThan(caster.MarkerColor.r), "Verde.");
+        Assert.That(rival.CurrentHealth, Is.EqualTo(50), "Todavia preparando.");
+
+        Run(.8f);
+
+        Assert.That(rival.CurrentHealth, Is.EqualTo(65));
+        // 15 s desde que curo (a 0,8 s); ya han pasado unos 0,1 s.
+        Assert.That(caster.SapCooldownRemaining, Is.GreaterThan(14.8f).And.LessThanOrEqualTo(15f));
+        Assert.That(caster.MarkerVisible, Is.False);
+    }
+
+    [Test]
+    public void Sap_CooldownOf15Seconds()
+    {
+        Duel3AtHalfHealth();
+        MovePlayer(8f, 0f);
+        Run(1f);
+        rival.TakeDamage(30); // 35: vuelve a estar bajo la mitad
+
+        Run(14.5f);
+        Assert.That(rival.CurrentHealth, Is.EqualTo(35), "Aun en cooldown.");
+        Run(1.5f); // el cooldown termina y prepara 0,8 s
+
+        Assert.That(rival.CurrentHealth, Is.EqualTo(50));
+    }
+
+    [Test]
+    public void Sap_DoesNotGoOverMaximum()
+    {
+        Duel3AtHalfHealth();
+        caster.Settings.sapHeal = 60;
+        MovePlayer(8f, 0f);
+
+        Run(1f);
+
+        Assert.That(rival.CurrentHealth, Is.EqualTo(rival.MaxHealth));
+    }
+
+    [Test]
+    public void HitDuringSapPreparation_Interrupts()
+    {
+        Duel3AtHalfHealth();
+        Run(.4f);
+        Assert.That(caster.CurrentEffect, Is.EqualTo(PotionEffect.Savia));
+
+        HitRival(); // golpe efectivo del jugador: pasa a DueloCercano
+        Run(1f);
+
+        Assert.That(rival.CurrentHealth, Is.EqualTo(50), "No se curo.");
+        Assert.That(caster.MarkerVisible, Is.False);
+        Assert.That(caster.SapCooldownRemaining, Is.Zero, "Interrumpida: no gasta el cooldown.");
+    }
+
+    [Test]
+    public void Sap_OnlyInPotionMode()
+    {
+        Duel3AtHalfHealth();
+        HitRival();
+
+        Run(2f);
+
+        Assert.That(rival.CurrentHealth, Is.EqualTo(50));
+    }
+
+    [Test]
+    public void Duel2_LowHealth_NoSap()
+    {
+        Set("settings", EnemyDuelSettings.ForDuel(2));
+        rival.TakeDamage(rival.MaxHealth / 2);
+        MovePlayer(8f, 0f);
+
+        Run(3f);
+
+        Assert.That(rival.CurrentHealth, Is.EqualTo(50));
+    }
+
+    [Test]
+    public void Sap_UsesNoSharedCooldown_ThenThrowsRightAway()
+    {
+        AddPlayerEffects();
+        Duel3AtHalfHealth();
+
+        var launches = Launches(2f);
+
+        Assert.That(rival.CurrentHealth, Is.EqualTo(65));
+        Assert.That(launches.Count, Is.GreaterThanOrEqualTo(1));
+        // Cura a 0,8 s; prepara Escarcha 0,3 + 0,4 = lanza hacia 1,5 s.
+        Assert.That(launches[0].time, Is.EqualTo(1.5f).Within(.05f));
+        Assert.That(launches[0].effect, Is.EqualTo(PotionEffect.Escarcha));
+    }
 }

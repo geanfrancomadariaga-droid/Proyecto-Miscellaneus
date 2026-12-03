@@ -1,6 +1,9 @@
 using UnityEngine;
 
-/// <summary>Advierte una zona fija de ataque; no aplica dano ni mueve al enemigo.</summary>
+/// <summary>
+/// Advierte una zona fija de ataque en DueloCercano y PersecucionFrenetica; no aplica dano ni
+/// mueve al enemigo. La espera entre ataques la da la agresividad de EnemyCombatState.
+/// </summary>
 [RequireComponent(typeof(EnemyCombatState), typeof(Health))]
 [DisallowMultipleComponent]
 public sealed class EnemyMeleeTelegraph : MonoBehaviour
@@ -13,8 +16,6 @@ public sealed class EnemyMeleeTelegraph : MonoBehaviour
     [SerializeField, Min(0.01f)] private float zoneWidth = 0.8f;
     [Tooltip("Provisional: el GDD no confirma la duracion exacta del aviso cercano.")]
     [SerializeField, Min(0.01f)] private float warningSeconds = 0.6f;
-    [Tooltip("Provisional: espera DESPUES del aviso. Ciclo inicial total: 2.4 s.")]
-    [SerializeField, Min(0f)] private float recoverySeconds = 1.8f;
     [Tooltip("Orden dentro de la Sorting Layer del SpriteRenderer del enemigo.")]
     [SerializeField] private int sortingOrder = 20;
 
@@ -57,7 +58,7 @@ public sealed class EnemyMeleeTelegraph : MonoBehaviour
     {
         if (!isActiveAndEnabled || health == null || health.IsDead ||
             combatState == null || !combatState.isActiveAndEnabled ||
-            combatState.CurrentState != EnemyCombatState.Mode.DueloCercano || player == null)
+            combatState.CurrentState == EnemyCombatState.Mode.AtaqueConPociones || player == null)
         {
             CancelWarning();
             return;
@@ -68,6 +69,8 @@ public sealed class EnemyMeleeTelegraph : MonoBehaviour
             if (now >= warningEndsAt)
             {
                 CancelWarning();
+                // El ataque cuenta como ejecutado aunque falle (agresividad, GDD 7.1).
+                combatState.RegisterMeleeAttack();
                 WarningCompleted?.Invoke(LockedCenter, LockedSize, LockedAngle);
             }
             return;
@@ -95,7 +98,9 @@ public sealed class EnemyMeleeTelegraph : MonoBehaviour
         zoneObject.SetActive(true);
         IsWarning = true;
         warningEndsAt = now + Mathf.Max(0.01f, warningSeconds);
-        nextWarningAt = warningEndsAt + Mathf.Max(0f, recoverySeconds);
+        // Espera despues de este ataque segun la agresividad: 1,8 / 1,4 / 1,0 s.
+        nextWarningAt = warningEndsAt +
+            Mathf.Max(0f, combatState.CooldownAfterAttack(combatState.MeleeAttacksExecuted + 1));
     }
 
     private void CreateVisualIfNeeded()

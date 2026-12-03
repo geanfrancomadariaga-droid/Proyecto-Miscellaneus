@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// Lanzamiento de pociones del rival (GDD 7.2). La decision esta en EnemyPotionDecision y las
+/// Pociones del rival (GDD 7.2): Fuego, Escarcha y Savia. La decision esta en EnemyPotionDecision y las
 /// fases en EnemyThrowCycle; este componente las conecta con la escena: lee la posicion del
 /// jugador, dibuja el marcador y el proyectil, y aplica el impacto.
 /// Al terminar el encuentro (muere el rival o el jugador, o la fase deja de ser Combat)
@@ -26,6 +26,8 @@ public sealed class EnemyPotionCaster : MonoBehaviour
     [SerializeField] private Color fireColor = new Color(1f, .45f, .1f);
     [Tooltip("Azul cian: claramente distinto del Fuego.")]
     [SerializeField] private Color frostColor = new Color(.2f, .9f, 1f);
+    [Tooltip("Verde: preparacion de la Savia sobre el propio rival.")]
+    [SerializeField] private Color sapColor = new Color(.3f, 1f, .35f);
     [Tooltip("Orden dentro de la Sorting Layer del SpriteRenderer del rival.")]
     [SerializeField] private int sortingOrder = 15;
 
@@ -38,11 +40,13 @@ public sealed class EnemyPotionCaster : MonoBehaviour
     private readonly List<Collider2D> hits = new List<Collider2D>();
     private EnemyCombatState combatState;
     private Health health;
-    private float cooldownRemaining, frostCooldownRemaining;
+    private float cooldownRemaining, frostCooldownRemaining, sapCooldownRemaining;
     private Vector2 launchOrigin;
     // Efectos del jugador: se buscan una vez por referencia (Escarcha y "ya ralentizado").
     private Health cachedPlayerHealth;
     private PotionCombatEffects playerEffects;
+    // Efectos del propio rival: muestran la curacion de la Savia (opcional).
+    private PotionCombatEffects ownEffects;
 
     private GameObject marker, projectile;
     private SpriteRenderer markerRenderer, projectileRenderer;
@@ -54,7 +58,8 @@ public sealed class EnemyPotionCaster : MonoBehaviour
     public EnemyThrowCycle.Stage Stage => cycle.Current;
     public float CooldownRemaining => cooldownRemaining;
     public float FrostCooldownRemaining => frostCooldownRemaining;
-    /// <summary>Pocion del lanzamiento en marcha (Fuego o Escarcha).</summary>
+    public float SapCooldownRemaining => sapCooldownRemaining;
+    /// <summary>Pocion de la accion en marcha (Fuego, Escarcha o Savia).</summary>
     public PotionEffect CurrentEffect => cycle.Effect;
     public Color MarkerColor => markerRenderer != null ? markerRenderer.color : Color.clear;
     public bool MarkerVisible => marker != null && marker.activeSelf;
@@ -68,6 +73,7 @@ public sealed class EnemyPotionCaster : MonoBehaviour
     {
         combatState = GetComponent<EnemyCombatState>();
         health = GetComponent<Health>();
+        ownEffects = GetComponent<PotionCombatEffects>();
         cycle.Launched += OnLaunched;
         cycle.Impacted += OnImpacted;
     }
@@ -95,6 +101,7 @@ public sealed class EnemyPotionCaster : MonoBehaviour
         seconds = Mathf.Max(0f, seconds);
         cooldownRemaining = Mathf.Max(0f, cooldownRemaining - seconds);
         frostCooldownRemaining = Mathf.Max(0f, frostCooldownRemaining - seconds);
+        sapCooldownRemaining = Mathf.Max(0f, sapCooldownRemaining - seconds);
         if (cachedPlayerHealth != playerHealth)
         {
             cachedPlayerHealth = playerHealth;
@@ -106,6 +113,7 @@ public sealed class EnemyPotionCaster : MonoBehaviour
         EnemyCombatState.Mode mode = combatState.CurrentState;
 
         // Fuera de AtaqueConPociones se cancela lo que aun no se lanzo; lo lanzado sigue.
+        // Asi tambien se interrumpe la Savia: un golpe efectivo del jugador pasa a DueloCercano.
         if (mode != EnemyCombatState.Mode.AtaqueConPociones && cycle.CancelPreparation())
             HideMarker();
 
@@ -119,14 +127,22 @@ public sealed class EnemyPotionCaster : MonoBehaviour
             // Sin PotionCombatEffects en el jugador la Escarcha no tendria efecto: no se elige.
             FrostAvailable = settings.frostEnabled && playerEffects != null,
             FrostCooldownRemaining = frostCooldownRemaining,
-            PlayerSlowed = playerEffects != null && playerEffects.IsSlowed
+            PlayerSlowed = playerEffects != null && playerEffects.IsSlowed,
+            SapAvailable = settings.sapEnabled,
+            HealthFraction = (float)health.CurrentHealth / health.MaxHealth,
+            SapHealthThreshold = settings.sapHealthThreshold,
+            SapCooldownRemaining = sapCooldownRemaining
         };
         EnemyPotionAction action = EnemyPotionDecision.Decide(context);
-        if (action != EnemyPotionAction.Ninguna)
+        if (action == EnemyPotionAction.Savia)
+            // Savia: solo preparacion visible sobre el propio rival; al terminar, se cura.
+            cycle.Begin(PotionEffect.Savia, transform.position, 0f, settings.sapPreparationSeconds, 0f);
+        else if (action != EnemyPotionAction.Ninguna)
             cycle.Begin(action == EnemyPotionAction.Escarcha ? PotionEffect.Escarcha : PotionEffect.Fuego,
                 playerPosition, settings.trackingSeconds, settings.warningSeconds, settings.flightSeconds);
 
-        cycle.Follow(playerPosition);
+        if (cycle.Effect != PotionEffect.Savia)
+            cycle.Follow(playerPosition);
         cycle.Advance(seconds);
         Render();
     }
@@ -144,6 +160,9 @@ public sealed class EnemyPotionCaster : MonoBehaviour
 
     private void OnLaunched()
     {
+        // La Savia no se lanza ni usa el cooldown compartido.
+        if (cycle.Effect == PotionEffect.Savia)
+            return;
         // Los cooldowns cuentan de un lanzamiento al siguiente. El compartido, con las dos.
         cooldownRemaining = Mathf.Max(0f, settings.sharedCooldown);
         if (cycle.Effect == PotionEffect.Escarcha)
@@ -157,6 +176,16 @@ public sealed class EnemyPotionCaster : MonoBehaviour
         HideProjectile();
         if (!EncounterActive())
             return;
+
+        if (cycle.Effect == PotionEffect.Savia)
+        {
+            // +sapHeal sin pasar del maximo; el cooldown cuenta desde que cura.
+            int amount = Mathf.Max(1, settings.sapHeal);
+            if (ownEffects != null) ownEffects.Heal(amount);
+            else health.Heal(amount);
+            sapCooldownRemaining = Mathf.Max(0f, settings.sapCooldown);
+            return;
+        }
 
         // Un solo impacto: solo si el jugador sigue dentro del area. Si salio, lo esquivo.
         Physics2D.SyncTransforms();
@@ -191,7 +220,7 @@ public sealed class EnemyPotionCaster : MonoBehaviour
         CreateVisualsIfNeeded();
         bool locked = cycle.Current != EnemyThrowCycle.Stage.Tracking;
         bool frost = cycle.Effect == PotionEffect.Escarcha;
-        Color color = frost ? frostColor : fireColor;
+        Color color = cycle.Effect == PotionEffect.Savia ? sapColor : frost ? frostColor : fireColor;
         color.a = locked ? LockedAlpha : TrackingAlpha;
         markerRenderer.sprite = locked ? solidRing : dashedRing;
         markerRenderer.color = color;

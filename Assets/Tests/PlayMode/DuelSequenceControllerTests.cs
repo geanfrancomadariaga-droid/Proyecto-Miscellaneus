@@ -86,6 +86,18 @@ public abstract class SampleDuelTestFixture
     /// </summary>
     protected virtual bool EnemyPotionsEnabled => true;
 
+    /// <summary>
+    /// Desde T21c el rival solo persigue en PersecucionFrenetica (desde el 5.º ataque cercano
+    /// ejecutado). Las pruebas que miden la persecucion llevan al rival a ese modo.
+    /// </summary>
+    protected static void EnterFrenzy(Health enemy)
+    {
+        var state = enemy.GetComponent<EnemyCombatState>();
+        for (int i = 0; i < 5; i++)
+            state.RegisterMeleeAttack();
+        Assert.That(state.CurrentState, Is.EqualTo(EnemyCombatState.Mode.PersecucionFrenetica));
+    }
+
     [UnityTearDown]
     public IEnumerator TearDown()
     {
@@ -311,7 +323,7 @@ public class DuelSequenceControllerTests : SampleDuelTestFixture
     }
 
     [UnityTest]
-    public IEnumerator FirstMeleeStartsChase_AndPauseFreezesTheSimulation()
+    public IEnumerator MeleeThenFrenzyChase_AndPauseFreezesTheSimulation()
     {
         ReachCombat(1);
         var enemy = sequence.OpponentHealth;
@@ -324,6 +336,9 @@ public class DuelSequenceControllerTests : SampleDuelTestFixture
         body.position = (Vector2)player.transform.position + Vector2.right * 3f;
         enemy.transform.position = body.position;
         Physics2D.SyncTransforms();
+        yield return new WaitForFixedUpdate();
+        Assert.That(body.linearVelocity, Is.EqualTo(Vector2.zero), "En DueloCercano no persigue (T21c).");
+        EnterFrenzy(enemy);
         yield return new WaitForFixedUpdate();
         Assert.That(body.linearVelocity.x, Is.LessThan(0f));
         Time.timeScale = .5f;
