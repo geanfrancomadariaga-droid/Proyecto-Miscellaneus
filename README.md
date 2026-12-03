@@ -4,6 +4,8 @@ Juego móvil 2D de **fantasía oscura**, con **alquimia** y **combate cenital**.
 
 **Objetivo:** ganar los tres duelos seguidos. Si caes en cualquiera de ellos, la partida empieza de cero.
 
+**Arte propio:** el jugador, con caminata animada en 4 direcciones, y los ingredientes (baya de fuego, baya de escarcha y savia) son pixel art del autor, hecho con Aseprite. El mapa usa el tileset de Kenney. El inventario completo está en [`docs/ARTE.md`](docs/ARTE.md).
+
 ## Capturas
 
 | Menú | Bosque | Combate |
@@ -107,7 +109,7 @@ Las escenas las construyen y conectan **herramientas de editor idempotentes** (`
 
 ## Pruebas
 
-Hay **1216 pruebas PlayMode**, en 71 archivos de `Assets/Tests/PlayMode`. Cubren:
+Hay **1259 pruebas PlayMode**, en 73 archivos de `Assets/Tests/PlayMode`. Cubren:
 - las reglas puras (fórmulas, progresión, navegación, decisión del rival, agresividad);
 - los componentes;
 - las escenas guardadas por las herramientas.
@@ -120,11 +122,11 @@ Hay **1216 pruebas PlayMode**, en 71 archivos de `Assets/Tests/PlayMode`. Cubren
 "C:\Program Files\Unity\Hub\Editor\6000.3.27f1\Editor\Unity.exe" -batchmode -projectPath "<ruta del proyecto>" -runTests -testPlatform PlayMode -testResults resultados.xml -logFile unity.log
 ```
 
-**Las 64 que fallan en batch:** en modo batch fallan siempre las mismas **64**, todas de entrada táctil:
-- 41 de `MovementTouchRegressionTests`;
+**Las 70 que fallan en batch:** en modo batch fallan siempre las mismas **70**, todas de entrada táctil:
+- 47 de `MovementTouchRegressionTests` (incluidas las 6 de la recuperación del joystick al pulsar otro botón);
 - 23 de `PotionAimInputTests`.
 
-Simulan dedos sobre la pantalla y necesitan una ventana de juego con foco, que en modo batch no existe. No son fallos nuevos: en cada cambio se comprueba que fallan exactamente esas 64, comparadas por nombre, y que todas las demás pasan.
+Simulan dedos sobre la pantalla y necesitan una ventana de juego con foco, que en modo batch no existe. En el Test Runner del Editor, con la ventana con foco, sí se ejecutan. No son fallos nuevos: en cada cambio se comprueba que fallan exactamente esas 70, comparadas por nombre, y que todas las demás pasan.
 
 ## Decisiones de diseño respecto al GDD
 
@@ -145,6 +147,7 @@ Simulan dedos sobre la pantalla y necesitan una ventana de juego con foco, que e
 
 ## Créditos
 
+- **Arte del jugador e ingredientes:** Geanfranco Madariaga (Aseprite).
 - **Tileset:** [Kenney — Monochrome RPG](https://kenney.nl/assets/monochrome-rpg) (CC0).
 - **Fondo de la Tienda:** generado con inteligencia artificial ([HERRAMIENTA]).
 - **Música:** «[TITULO]» de [AUTOR] ([LICENCIA/ENLACE]).
