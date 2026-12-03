@@ -51,6 +51,13 @@ public sealed class PotionCombatEffects : MonoBehaviour
         else timers.Apply(formula, Time.timeAsDouble);
     }
 
+    /// <summary>
+    /// Ralentizacion con valores propios (Escarcha del rival). La proteccion del Vial la bloquea.
+    /// Devuelve true si se aplico.
+    /// </summary>
+    internal bool ApplySlow(float factor, float seconds) =>
+        CanReceive && timers.ApplySlow(factor, seconds, Time.timeAsDouble);
+
     private void Clear()
     {
         timers.Clear();

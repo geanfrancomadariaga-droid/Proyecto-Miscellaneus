@@ -38,6 +38,17 @@ public class EnemyPotionSceneTests : SampleDuelTestFixture
         }
     }
 
+    [Test]
+    public void Player_HasSlowTintLinkedToItsSpriteAndEffects()
+    {
+        var tint = player.GetComponent<SlowTint>();
+
+        Assert.That(tint, Is.Not.Null);
+        Assert.That(Field(tint, "target"), Is.SameAs(player.GetComponent<SpriteRenderer>()));
+        Assert.That(Field(tint, "effects"), Is.SameAs(player.GetComponent<PotionCombatEffects>()));
+        Assert.That(tint.IsTinted, Is.False);
+    }
+
     private static object Field(Component owner, string name) =>
         owner.GetType().GetField(name, Private).GetValue(owner);
 }

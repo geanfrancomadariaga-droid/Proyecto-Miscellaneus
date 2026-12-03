@@ -51,4 +51,54 @@ public class PotionEffectTimersTests
         Assert.That(timers.SpeedFactor(11 + duration - .001), Is.EqualTo(.75f));
         Assert.That(timers.SpeedFactor(11 + duration), Is.EqualTo(1f));
     }
+
+    // ---- Escarcha del rival (valores propios) ----
+
+    [Test]
+    public void EnemySlow_UsesItsOwnFactorAndDuration()
+    {
+        Assert.That(timers.ApplySlow(.5f, 2.5f, 10), Is.True);
+
+        Assert.That(timers.SpeedFactor(10), Is.EqualTo(.5f));
+        Assert.That(timers.SpeedFactor(12.499), Is.EqualTo(.5f));
+        Assert.That(timers.SpeedFactor(12.5), Is.EqualTo(1f));
+    }
+
+    [Test]
+    public void EnemySlow_BlockedByFrostVialProtection()
+    {
+        timers.Apply(new PotionFormula(PotionBase.Vial, PotionEffect.Escarcha), 10);
+
+        Assert.That(timers.ApplySlow(.5f, 2.5f, 11), Is.False);
+        Assert.That(timers.SpeedFactor(11), Is.EqualTo(1f));
+    }
+
+    [Test]
+    public void PlayerBomb_AfterEnemySlow_KeepsItsOwnValues()
+    {
+        timers.ApplySlow(.5f, 2.5f, 10);
+
+        // Una nueva dosis sustituye a la anterior: la bomba del jugador vuelve a 75 % y 1,5 s.
+        timers.Apply(new PotionFormula(PotionBase.Bomba, PotionEffect.Escarcha), 11);
+
+        Assert.That(timers.SpeedFactor(11), Is.EqualTo(.75f));
+        Assert.That(timers.SpeedFactor(12.5), Is.EqualTo(1f));
+    }
+
+    [Test]
+    public void PlayerBombValues_Unchanged()
+    {
+        Assert.That(PotionEffectTimers.PlayerFrostSlowFactor, Is.EqualTo(.75f));
+        Assert.That(PotionEffectTimers.PlayerFrostSlowSeconds, Is.EqualTo(1.5f));
+    }
+
+    [Test]
+    public void Clear_ResetsFactor()
+    {
+        timers.ApplySlow(.5f, 2.5f, 10);
+        timers.Clear();
+        timers.Apply(new PotionFormula(PotionBase.Bomba, PotionEffect.Escarcha), 20);
+
+        Assert.That(timers.SpeedFactor(20), Is.EqualTo(.75f));
+    }
 }

@@ -28,6 +28,11 @@ public sealed class EnemyDuelSettings
     public bool frostEnabled;
     [Tooltip("Cooldown propio de la Escarcha, de un lanzamiento de Escarcha al siguiente.")]
     [Min(0f)] public float frostCooldown = 5f;
+    [Tooltip("Velocidad del jugador alcanzado por la Escarcha del rival (0,5 = mitad). " +
+        "La bomba de Escarcha del jugador tiene sus propios valores.")]
+    [Range(0f, 1f)] public float frostSlowFactor = .5f;
+    [Tooltip("Segundos de ralentizacion de la Escarcha del rival.")]
+    [Min(0f)] public float frostSlowSeconds = 2.5f;
 
     /// <summary>Tiempo desde que empieza a preparar hasta que lanza.</summary>
     public float PreparationSeconds => Mathf.Max(0f, trackingSeconds) + Mathf.Max(0f, warningSeconds);

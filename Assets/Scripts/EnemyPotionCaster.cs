@@ -44,8 +44,6 @@ public sealed class EnemyPotionCaster : MonoBehaviour
     private Health cachedPlayerHealth;
     private PotionCombatEffects playerEffects;
 
-    // Bomba de Escarcha: el mismo efecto que la del jugador (ralentiza, sin dano).
-    private static readonly PotionFormula FrostBomb = new PotionFormula(PotionBase.Bomba, PotionEffect.Escarcha);
     private GameObject marker, projectile;
     private SpriteRenderer markerRenderer, projectileRenderer;
 
@@ -167,8 +165,9 @@ public sealed class EnemyPotionCaster : MonoBehaviour
         if (cycle.Effect == PotionEffect.Fuego)
             playerHealth.TakeDamage(Mathf.Max(1, settings.fireDamage));
         else if (cycle.Effect == PotionEffect.Escarcha && playerEffects != null)
-            // Sin dano: ralentiza (la proteccion del Vial de Escarcha lo bloquea).
-            playerEffects.Apply(FrostBomb, true);
+            // Sin dano: ralentiza con los valores propios del rival (0,5 durante 2,5 s por
+            // defecto). La proteccion del Vial de Escarcha lo bloquea.
+            playerEffects.ApplySlow(settings.frostSlowFactor, settings.frostSlowSeconds);
     }
 
     /// <summary>Cancela todo, tambien un proyectil en vuelo, y oculta el marcador.</summary>

@@ -312,6 +312,10 @@ public static class DuelSceneSetupEditor
         var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/FireBomb.prefab") ??
             throw new InvalidOperationException("Falta Assets/Prefabs/FireBomb.prefab.");
         var bombSprite = Require<SpriteRenderer>(prefab);
+        // Tinte azul claro del jugador mientras esta ralentizado.
+        var tint = Ensure<SlowTint>(player);
+        Link(tint, "target", Require<SpriteRenderer>(player));
+        Link(tint, "effects", Require<PotionCombatEffects>(player));
         for (int i = 0; i < rivals.Length; i++)
         {
             var caster = Ensure<EnemyPotionCaster>(rivals[i].gameObject);

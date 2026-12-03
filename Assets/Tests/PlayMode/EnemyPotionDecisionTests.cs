@@ -161,6 +161,8 @@ public class EnemyDuelSettingsTests
         var settings = EnemyDuelSettings.ForDuel(duel);
 
         Assert.That(settings.frostEnabled, Is.EqualTo(frost), "Duelo 1 solo Fuego.");
+        Assert.That(settings.frostSlowFactor, Is.EqualTo(.5f));
+        Assert.That(settings.frostSlowSeconds, Is.EqualTo(2.5f));
         if (frost)
             Assert.That(settings.frostCooldown, Is.EqualTo(frostCooldown));
 

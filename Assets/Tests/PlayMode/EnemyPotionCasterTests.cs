@@ -262,6 +262,7 @@ public class EnemyPotionCasterTests
         Run(1.1f); // impacto a 1,1 s (0,3 + 0,5 + 0,3)
 
         Assert.That(effects.IsSlowed, Is.True);
+        Assert.That(effects.SpeedFactor, Is.EqualTo(.5f), "Valores propios del rival, no los de la bomba del jugador.");
         Assert.That(player.CurrentHealth, Is.EqualTo(player.MaxHealth), "La Escarcha no hace dano.");
     }
 

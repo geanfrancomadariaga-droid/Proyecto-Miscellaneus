@@ -859,6 +859,8 @@ MonoBehaviour:
     fireDamage: 10
     frostEnabled: 1
     frostCooldown: 5
+    frostSlowFactor: 0.5
+    frostSlowSeconds: 2.5
   projectileSprite: {fileID: 7482667652216324306, guid: 311925a002f4447b3a28927169b83ea6, type: 3}
   projectileColor: {r: 0.745283, g: 0.745283, b: 0.745283, a: 1}
   projectileScale: 0.25
@@ -1874,6 +1876,8 @@ MonoBehaviour:
     fireDamage: 10
     frostEnabled: 0
     frostCooldown: 5
+    frostSlowFactor: 0.5
+    frostSlowSeconds: 2.5
   projectileSprite: {fileID: 7482667652216324306, guid: 311925a002f4447b3a28927169b83ea6, type: 3}
   projectileColor: {r: 0.745283, g: 0.745283, b: 0.745283, a: 1}
   projectileScale: 0.25
@@ -20260,6 +20264,8 @@ MonoBehaviour:
     fireDamage: 10
     frostEnabled: 1
     frostCooldown: 4.5
+    frostSlowFactor: 0.5
+    frostSlowSeconds: 2.5
   projectileSprite: {fileID: 7482667652216324306, guid: 311925a002f4447b3a28927169b83ea6, type: 3}
   projectileColor: {r: 0.745283, g: 0.745283, b: 0.745283, a: 1}
   projectileScale: 0.25
@@ -28248,6 +28254,7 @@ GameObject:
   - component: {fileID: 2138918609}
   - component: {fileID: 2138918610}
   - component: {fileID: 2138918611}
+  - component: {fileID: 2138918612}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -28533,6 +28540,21 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 567ede4cd9d780b45bf23b4ff81cc1f4, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Miscellaneus.Game::PlayerHealthSessionSync
+--- !u!114 &2138918612
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2138918598}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b8e67a8c59e12e94fbc0859da8297eb4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Miscellaneus.Game::SlowTint
+  target: {fileID: 2138918599}
+  effects: {fileID: 2138918610}
+  slowColor: {r: 0.6, g: 0.85, b: 1, a: 1}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
