@@ -4,20 +4,29 @@ Juego móvil 2D de **fantasía oscura**, con **alquimia** y **combate cenital**.
 
 **Objetivo:** ganar los tres duelos seguidos. Si caes en cualquiera de ellos, la partida empieza de cero.
 
-**Arte propio:** el jugador, con caminata animada en 4 direcciones, y los ingredientes (baya de fuego, baya de escarcha y savia) son pixel art del autor, hecho con Aseprite. El mapa usa el tileset de Kenney. El inventario completo está en [`docs/ARTE.md`](docs/ARTE.md).
+**Arte propio:** el jugador, con caminata animada en 4 direcciones, y los ingredientes (baya de fuego, baya de escarcha y savia) son pixel art de Geanfranco Madariaga, hecho con Aseprite. Los rivales y la bomba siguen usando arte provisional. El mapa y la bruja usan el tileset de Kenney. El inventario completo está en [`docs/ARTE.md`](docs/ARTE.md).
 
 ## Capturas
 
-| Menú | Bosque | Combate |
-|---|---|---|
-| ![Menú](docs/capturas/menu.png) | ![Bosque](docs/capturas/bosque.png) | ![Combate](docs/capturas/combate.png) |
+Capturas tomadas en un Samsung Galaxy J6+ (1480×720).
 
-| Tienda | Alquimia | Resultado |
+| Bosque | Recolección |
+|---|---|
+| ![Bosque](docs/capturas/bosque.png) | ![Recolección](docs/capturas/recoleccion.png) |
+| El bosque al empezar: el objetivo del duelo arriba y el inventario de ingredientes abajo. | Recogiendo bayas: el contador de Fuego y Escarcha sube. |
+
+| Combate | Duelo |
+|---|---|
+| ![Combate](docs/capturas/combate.png) | ![Duelo](docs/capturas/duelo.png) |
+| El rival lanza una bomba de Fuego: el círculo naranja marca dónde caerá. | Duelo contra el rival 1, con el botón **X** de ataque cercano y la bomba equipada. |
+
+| Tienda | Alquimia | Derrota |
 |---|---|---|
-| ![Tienda](docs/capturas/tienda.png) | ![Alquimia](docs/capturas/alquimia.png) | ![Resultado](docs/capturas/resultado.png) |
+| ![Tienda](docs/capturas/tienda.png) | ![Alquimia](docs/capturas/alquimia.png) | ![Derrota](docs/capturas/derrota.png) |
+| La bruja explica la gramática de las pociones. | La mesa de alquimia elaborando una Bomba de Fuego. | Al caer en un duelo, la partida termina y empieza de cero. |
 
 - **Video:** [ENLACE_VIDEO]
-- **Descarga del APK:** en [GitHub Releases](../../releases)
+- **Descarga del APK:** en [GitHub Releases](https://github.com/geanfrancomadariaga-droid/Proyecto-Miscellaneus/releases)
 
 ## Cómo se juega
 
@@ -126,7 +135,7 @@ Hay **1259 pruebas PlayMode**, en 73 archivos de `Assets/Tests/PlayMode`. Cubren
 - 47 de `MovementTouchRegressionTests` (incluidas las 6 de la recuperación del joystick al pulsar otro botón);
 - 23 de `PotionAimInputTests`.
 
-Simulan dedos sobre la pantalla y necesitan una ventana de juego con foco, que en modo batch no existe. En el Test Runner del Editor, con la ventana con foco, sí se ejecutan. No son fallos nuevos: en cada cambio se comprueba que fallan exactamente esas 70, comparadas por nombre, y que todas las demás pasan.
+Simulan dedos sobre la pantalla y necesitan una ventana de juego con foco, que en modo batch no existe. Por eso se validaron en el Test Runner del Editor, con la ventana con foco. No son fallos nuevos: en cada cambio se comprueba que fallan exactamente esas 70, comparadas por nombre, y que todas las demás pasan.
 
 ## Decisiones de diseño respecto al GDD
 
@@ -148,9 +157,9 @@ Simulan dedos sobre la pantalla y necesitan una ventana de juego con foco, que e
 ## Créditos
 
 - **Arte del jugador e ingredientes:** Geanfranco Madariaga (Aseprite).
-- **Tileset:** [Kenney — Monochrome RPG](https://kenney.nl/assets/monochrome-rpg) (CC0).
+- **Tiles del mapa y bruja:** [Kenney — Monochrome RPG](https://kenney.nl/assets/monochrome-rpg) (CC0).
 - **Fondo de la Tienda:** generado con inteligencia artificial ([HERRAMIENTA]).
-- **Música:** «[TITULO]» de [AUTOR] ([LICENCIA/ENLACE]).
+- **Música:** «005 By Your Side.» de Pedro Silva ([YouTube](https://www.youtube.com/watch?v=7GIWV__qx4M)).
 - **Efectos de sonido:** hechos por el autor.
 
 ## Autor
