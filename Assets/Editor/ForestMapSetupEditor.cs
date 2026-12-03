@@ -7,6 +7,7 @@ using UnityEditor.U2D.Sprites;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.Tilemaps;
+using Object = UnityEngine.Object;
 
 /// <summary>
 /// Mapa del Bosque (SampleScene). Importa el tileset de Kenney, crea los Tiles propios y el Grid
@@ -99,10 +100,206 @@ public static class ForestMapSetupEditor
             tiles[name] = tile;
         }
         AssetDatabase.SaveAssets();
+        BorderRule = ConfigureBorderRuleTile(sprites);
         return tiles;
     }
 
     private static string SpriteName(int index) => $"tilemap_packed_{index}";
+
+    // ---------- Borde redondeado: RuleTile con el grupo 3x3 de árboles del tileset ----------
+    // 10 11 12 / 27 28 29 / 44 45 46: esquinas, bordes y centro de un bosquecillo redondeado.
+    // El centro (28) se repite sin cortes; las demás piezas cierran la masa contra la hierba.
+
+    private const string BorderRulePath = TilesFolder + "/ArbolBordeRegla.asset";
+    private const int BorderCenter = 28;
+
+    // Pieza y qué lados (arriba, izquierda, derecha, abajo) son "no árbol": de más específica
+    // a más general. Si ninguna encaja (celda rodeada), se usa el centro.
+    private static readonly (int index, bool up, bool left, bool right, bool down)[] BorderRules =
+    {
+        (10, true, true, false, false),  // esquina superior izquierda
+        (12, true, false, true, false),  // esquina superior derecha
+        (44, false, true, false, true),  // esquina inferior izquierda
+        (46, false, false, true, true),  // esquina inferior derecha
+        (11, true, false, false, false), // borde superior
+        (27, false, true, false, false), // borde izquierdo
+        (29, false, false, true, false), // borde derecho
+        (45, false, false, false, true), // borde inferior
+    };
+
+    /// <summary>Crea o actualiza el RuleTile del borde. Siempre escribe los mismos valores.</summary>
+    private static RuleTile ConfigureBorderRuleTile(Dictionary<string, Sprite> sprites)
+    {
+        Sprite SpriteAt(int index) => sprites.TryGetValue(SpriteName(index), out Sprite sprite) ? sprite :
+            throw new InvalidOperationException($"Falta el sprite {SpriteName(index)} en {TilesetPath}.");
+
+        var rule = AssetDatabase.LoadAssetAtPath<RuleTile>(BorderRulePath);
+        bool created = rule == null;
+        if (created)
+            rule = ScriptableObject.CreateInstance<RuleTile>();
+
+        rule.m_DefaultSprite = SpriteAt(BorderCenter);
+        // Colisión de rejilla en todas las piezas: las colisiones del mapa no cambian.
+        rule.m_DefaultColliderType = Tile.ColliderType.Grid;
+        rule.m_TilingRules = BorderRules.Select(spec =>
+        {
+            var tiling = new RuleTile.TilingRule
+            {
+                m_Sprites = new[] { SpriteAt(spec.index) },
+                m_ColliderType = Tile.ColliderType.Grid,
+                m_Output = RuleTile.TilingRuleOutput.OutputSprite.Single,
+                m_RuleTransform = RuleTile.TilingRuleOutput.Transform.Fixed,
+                m_NeighborPositions = new List<Vector3Int>
+                    { Vector3Int.up, Vector3Int.left, Vector3Int.right, Vector3Int.down },
+                m_Neighbors = new List<int> { Side(spec.up), Side(spec.left), Side(spec.right), Side(spec.down) }
+            };
+            return tiling;
+        }).ToList();
+
+        if (created) AssetDatabase.CreateAsset(rule, BorderRulePath);
+        else EditorUtility.SetDirty(rule);
+        AssetDatabase.SaveAssets();
+        return rule;
+    }
+
+    // true = en ese lado NO hay árbol de borde; false = sí lo hay.
+    private static int Side(bool empty) => empty
+        ? RuleTile.TilingRuleOutput.Neighbor.NotThis
+        : RuleTile.TilingRuleOutput.Neighbor.This;
+
+    /// <summary>
+    /// Cambia ArbolBorde por la regla en "Bordes" y pinta un anillo de 1 celda por fuera del mapa.
+    /// Con el anillo, las celdas visibles del límite son centro: las piezas con hierba caen fuera,
+    /// donde la cámara (limitada al mapa) no llega. Las celdas pintadas a mano se respetan.
+    /// </summary>
+    private static void RoundBorder(Tilemap borders, TileBase oldBorder, RuleTile rule)
+    {
+        Undo.RegisterCompleteObjectUndo(borders, MapOperation);
+        if (oldBorder != null)
+            borders.SwapTile(oldBorder, rule);
+
+        var ring = new RectInt(MapCells.xMin - 1, MapCells.yMin - 1, MapCells.width + 2, MapCells.height + 2);
+        var outside = Cells(ring).Where(c => !Inside(c, MapCells) && borders.GetTile(c) == null).ToArray();
+        if (outside.Length > 0)
+            borders.SetTiles(outside, outside.Select(_ => (TileBase)rule).ToArray());
+
+        borders.CompressBounds();
+        borders.RefreshAllTiles();
+        if (borders.TryGetComponent(out TilemapCollider2D tileCollider))
+            tileCollider.ProcessTilemapChanges();
+        if (borders.TryGetComponent(out CompositeCollider2D composite))
+            composite.GenerateGeometry();
+    }
+
+    [MenuItem("Tools/Miscellaneus/Redondear borde de árboles")]
+    public static void RoundForestBorder()
+    {
+        var scene = SceneManager.GetActiveScene();
+        if (EditorApplication.isPlayingOrWillChangePlaymode || scene.path != ScenePath ||
+            PrefabStageUtility.GetCurrentPrefabStage() != null)
+        {
+            Debug.LogError("Abre SampleScene como escena activa, fuera de Play y del modo Prefab.");
+            return;
+        }
+        try
+        {
+            RoundForestBorderIn(scene);
+            Debug.Log("Borde de árboles redondeado. Revisa SampleScene y guárdala.");
+        }
+        catch (Exception e)
+        {
+            Debug.LogError($"Redondear borde de árboles: {e.Message}");
+        }
+    }
+
+    /// <summary>Entrada para -executeMethod: redondea el borde y guarda SampleScene. Lanza si falla.</summary>
+    public static void RoundForestBorderInBatch()
+    {
+        var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+        RoundForestBorderIn(scene);
+        if (!EditorSceneManager.SaveScene(scene))
+            throw new InvalidOperationException($"Redondear borde de árboles: no se pudo guardar {ScenePath}.");
+        Debug.Log($"Redondear borde de árboles: {ScenePath} guardada.");
+    }
+
+    private static void RoundForestBorderIn(Scene scene)
+    {
+        var tiles = ConfigureAssets();
+        var map = Root(scene, "Mapa") ?? throw new InvalidOperationException("Falta el Grid Mapa. Ejecuta antes Integrar mapa del bosque.");
+        var borders = map.transform.Find("Bordes")?.GetComponent<Tilemap>() ??
+            throw new InvalidOperationException("Falta el Tilemap Bordes en Mapa.");
+        RoundBorder(borders, tiles["ArbolBorde"], BorderRule);
+        EditorSceneManager.MarkSceneDirty(scene);
+    }
+
+    // Lo deja listo ConfigureAssets.
+    private static RuleTile BorderRule;
+
+    // ---------- Verificación visual: vista previa del mapa y capturas de cámara ----------
+
+    /// <summary>
+    /// Entrada para -executeMethod (solo verificación, no cambia nada): guarda una vista previa del
+    /// mapa completo (1 texel = 1 píxel) y capturas de la cámara del juego en posiciones de
+    /// píxel no enteras, para buscar líneas finas entre tiles. Carpeta: -captureDir o Logs/MapCaptures.
+    /// </summary>
+    public static void ExportMapCapturesInBatch()
+    {
+        string folder = System.IO.Path.GetFullPath(CommandLineValue("-captureDir") ?? "Logs/MapCaptures");
+        System.IO.Directory.CreateDirectory(folder);
+        var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+        var mainCamera = Root(scene, "Main Camera")?.GetComponent<Camera>() ??
+            throw new InvalidOperationException("Falta Main Camera en SampleScene.");
+
+        // Vista previa: el mapa con su anillo exterior, a 16 píxeles por celda.
+        var preview = new GameObject("Captura (temporal)").AddComponent<Camera>();
+        preview.CopyFrom(mainCamera);
+        preview.orthographic = true;
+        preview.orthographicSize = (MapCells.height + 2) / 2f;
+        preview.transform.position = new Vector3(0f, 0f, -10f);
+        Capture(preview, (MapCells.width + 2) * TileSize, (MapCells.height + 2) * TileSize,
+            System.IO.Path.Combine(folder, "mapa-completo.png"));
+        Object.DestroyImmediate(preview.gameObject);
+
+        // Cámara del juego (tamaño 5) a la resolución del J6+, en posiciones fraccionarias.
+        Vector3[] spots = { new Vector3(3.03f, 9.37f), new Vector3(-20.41f, -10.13f), new Vector3(19.77f, 6.51f) };
+        for (int i = 0; i < spots.Length; i++)
+        {
+            mainCamera.transform.position = spots[i] + Vector3.back * 10f;
+            Capture(mainCamera, 1480, 720, System.IO.Path.Combine(folder, $"camara-{i + 1}.png"));
+        }
+        Debug.Log($"Capturas del mapa guardadas en {folder}. La escena no se guarda.");
+    }
+
+    private static void Capture(Camera camera, int width, int height, string path)
+    {
+        var target = RenderTexture.GetTemporary(width, height, 24, RenderTextureFormat.ARGB32);
+        var previousTarget = camera.targetTexture;
+        var previousActive = RenderTexture.active;
+        try
+        {
+            camera.targetTexture = target;
+            camera.Render();
+            RenderTexture.active = target;
+            var image = new Texture2D(width, height, TextureFormat.RGB24, false);
+            image.ReadPixels(new Rect(0, 0, width, height), 0, 0);
+            image.Apply();
+            System.IO.File.WriteAllBytes(path, image.EncodeToPNG());
+            Object.DestroyImmediate(image);
+        }
+        finally
+        {
+            camera.targetTexture = previousTarget;
+            RenderTexture.active = previousActive;
+            RenderTexture.ReleaseTemporary(target);
+        }
+    }
+
+    private static string CommandLineValue(string name)
+    {
+        string[] args = Environment.GetCommandLineArgs();
+        int index = Array.IndexOf(args, name);
+        return index >= 0 && index + 1 < args.Length ? args[index + 1] : null;
+    }
 
     // Sprite Multiple a 16 PPU (un tile = una unidad), filtro Point y sin compresión: pixel art nítido.
     // Corta 17 x 8 tiles de 16 px solo si el corte actual no coincide, para no cambiar los ids
@@ -201,6 +398,8 @@ public static class ForestMapSetupEditor
                 Paint(ground, Cells(MapCells).Select(c => (c, IsPath(c) ? tiles["Camino"] : tiles["Suelo"])));
             if (borders.GetUsedTilesCount() == 0)
                 Paint(borders, Cells(MapCells).Where(IsBorder).Select(c => (c, tiles["ArbolBorde"])));
+            // Borde redondeado (T22): regla en lugar del centro suelto y anillo exterior.
+            RoundBorder(borders, tiles["ArbolBorde"], BorderRule);
             if (obstacles.GetUsedTilesCount() == 0)
                 Paint(obstacles, Obstacles(tiles));
 

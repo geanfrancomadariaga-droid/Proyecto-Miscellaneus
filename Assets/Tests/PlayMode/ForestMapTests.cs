@@ -61,10 +61,14 @@ public class ForestMapTests : SampleDuelTestFixture
         Rect area = RootNamed("Límites del mapa").GetComponent<MapBounds2D>().Area;
         foreach (var tilemap in All<Tilemap>())
         {
+            // Bordes lleva un anillo de 1 celda por fuera (T22): la cámara no llega, pero redondea
+            // el límite visible.
+            float ring = tilemap.name == "Bordes" ? 1f : 0f;
             BoundsInt cells = tilemap.cellBounds;
             Vector2 min = tilemap.CellToWorld(cells.min), max = tilemap.CellToWorld(cells.max);
-            Assert.That(min.x >= area.xMin - .001f && min.y >= area.yMin - .001f &&
-                max.x <= area.xMax + .001f && max.y <= area.yMax + .001f, Is.True, $"{tilemap.name} {min}-{max} en {area}");
+            Assert.That(min.x >= area.xMin - ring - .001f && min.y >= area.yMin - ring - .001f &&
+                max.x <= area.xMax + ring + .001f && max.y <= area.yMax + ring + .001f, Is.True,
+                $"{tilemap.name} {min}-{max} en {area}");
         }
     }
 
@@ -88,17 +92,76 @@ public class ForestMapTests : SampleDuelTestFixture
     private bool IsMapCollider(Collider2D hit) =>
         hit != null && !hit.isTrigger && hit.transform.parent != null && hit.transform.parent.name == "Mapa";
 
+    // Se mira lo que resuelve cada celda (sprite y colisión): sirve para Tile y para RuleTile.
     private static void AssertTiles(Tilemap tilemap, Tile.ColliderType none, bool collides)
     {
-        var used = new TileBase[tilemap.GetUsedTilesCount()];
-        tilemap.GetUsedTilesNonAlloc(used);
-        foreach (var tile in used.Cast<Tile>())
+        foreach (var cell in tilemap.cellBounds.allPositionsWithin)
         {
-            Assert.That(tile.sprite, Is.Not.Null, tile.name);
-            Assert.That(tile.sprite.texture.name, Is.EqualTo("tilemap_packed"), tile.name);
-            Assert.That(tile.colliderType != none, Is.EqualTo(collides), $"{tilemap.name}: {tile.name}");
+            if (!tilemap.HasTile(cell))
+                continue;
+            Sprite sprite = tilemap.GetSprite(cell);
+            Assert.That(sprite, Is.Not.Null, $"{tilemap.name} {cell}");
+            Assert.That(sprite.texture.name, Is.EqualTo("tilemap_packed"), $"{tilemap.name} {cell}");
+            Assert.That(tilemap.GetColliderType(cell) != none, Is.EqualTo(collides), $"{tilemap.name} {cell}");
         }
     }
+
+    // ---- T22: borde redondeado ----
+
+    private static readonly RectInt MapCells = new RectInt(-27, -15, 54, 30);
+
+    [Test]
+    public void Border_UsesOnlyTheRuleTile_WithOuterRing()
+    {
+        var borders = Layer(RootNamed("Mapa"), "Bordes");
+        foreach (var cell in borders.cellBounds.allPositionsWithin)
+            if (borders.HasTile(cell))
+                Assert.That(borders.GetTile(cell).name, Is.EqualTo("ArbolBordeRegla"), $"{cell}");
+
+        for (int x = MapCells.xMin - 1; x <= MapCells.xMax; x++)
+        {
+            Assert.That(borders.HasTile(new Vector3Int(x, MapCells.yMin - 1, 0)), Is.True, $"Anillo inferior x={x}");
+            Assert.That(borders.HasTile(new Vector3Int(x, MapCells.yMax, 0)), Is.True, $"Anillo superior x={x}");
+        }
+        for (int y = MapCells.yMin - 1; y <= MapCells.yMax; y++)
+        {
+            Assert.That(borders.HasTile(new Vector3Int(MapCells.xMin - 1, y, 0)), Is.True, $"Anillo izquierdo y={y}");
+            Assert.That(borders.HasTile(new Vector3Int(MapCells.xMax, y, 0)), Is.True, $"Anillo derecho y={y}");
+        }
+    }
+
+    [Test]
+    public void Border_VisibleLimitIsCenter_InnerSideIsRounded()
+    {
+        var borders = Layer(RootNamed("Mapa"), "Bordes");
+        // x = 3: tramo recto del anillo superior, sin salientes.
+        Assert.That(borders.GetSprite(new Vector3Int(3, MapCells.yMax - 1, 0)).name,
+            Is.EqualTo("tilemap_packed_28"), "Límite visible: centro (el anillo exterior lo cubre).");
+        Assert.That(borders.GetSprite(new Vector3Int(3, MapCells.yMax - 2, 0)).name,
+            Is.EqualTo("tilemap_packed_45"), "Lado interior del borde superior: borde inferior redondeado.");
+        Assert.That(borders.GetSprite(new Vector3Int(3, MapCells.yMin + 1, 0)).name, Is.EqualTo("tilemap_packed_11"));
+        Assert.That(borders.GetSprite(new Vector3Int(MapCells.xMin + 1, 0, 0)).name, Is.EqualTo("tilemap_packed_29"));
+        Assert.That(borders.GetSprite(new Vector3Int(MapCells.xMax - 2, 0, 0)).name, Is.EqualTo("tilemap_packed_27"));
+        // Saliente x 23..24, y 10..12 del borde derecho: su esquina inferior izquierda.
+        Assert.That(borders.GetSprite(new Vector3Int(23, 10, 0)).name, Is.EqualTo("tilemap_packed_44"));
+    }
+
+    [Test]
+    public void Border_IsNeverOneCellThick()
+    {
+        var borders = Layer(RootNamed("Mapa"), "Bordes");
+        foreach (var cell in borders.cellBounds.allPositionsWithin)
+        {
+            if (!borders.HasTile(cell) || !Inside(cell))
+                continue;
+            bool up = borders.HasTile(cell + Vector3Int.up), down = borders.HasTile(cell + Vector3Int.down);
+            bool left = borders.HasTile(cell + Vector3Int.left), right = borders.HasTile(cell + Vector3Int.right);
+            Assert.That((up || down) && (left || right), Is.True, $"{cell}: sin pieza para un borde de 1 celda.");
+        }
+    }
+
+    private static bool Inside(Vector3Int c) =>
+        c.x >= MapCells.xMin && c.x < MapCells.xMax && c.y >= MapCells.yMin && c.y < MapCells.yMax;
 
     private static Tilemap Layer(GameObject map, string name) => map.transform.Find(name).GetComponent<Tilemap>();
 
@@ -141,6 +204,27 @@ public class ForestTilesetTests
         Assert.That(tile, Is.Not.Null, name);
         Assert.That(tile.sprite, Is.Not.Null, name);
         Assert.That(tile.colliderType != Tile.ColliderType.None, Is.EqualTo(solid), name);
+    }
+
+    // RuleTile del borde (T22): 8 piezas del grupo 3x3 de Kenney y el centro por defecto.
+    [Test]
+    public void BorderRuleTile_HasEightPieces_CenterByDefault_GridCollision()
+    {
+        var rule = AssetDatabase.LoadAssetAtPath<TileBase>("Assets/Art/Tiles/ArbolBordeRegla.asset");
+        Assert.That(rule, Is.Not.Null);
+        var data = new SerializedObject(rule);
+        Assert.That(((Sprite)data.FindProperty("m_DefaultSprite").objectReferenceValue).name,
+            Is.EqualTo("tilemap_packed_28"));
+        Assert.That(data.FindProperty("m_DefaultColliderType").intValue, Is.EqualTo((int)Tile.ColliderType.Grid));
+
+        var rules = data.FindProperty("m_TilingRules");
+        var pieces = Enumerable.Range(0, rules.arraySize).Select(i => rules.GetArrayElementAtIndex(i)).ToArray();
+        var names = pieces.Select(r => r.FindPropertyRelative("m_Sprites").GetArrayElementAtIndex(0)
+            .objectReferenceValue.name).OrderBy(n => n).ToArray();
+        Assert.That(names, Is.EqualTo(new[] { 10, 11, 12, 27, 29, 44, 45, 46 }
+            .Select(i => $"tilemap_packed_{i}").OrderBy(n => n).ToArray()));
+        foreach (var piece in pieces)
+            Assert.That(piece.FindPropertyRelative("m_ColliderType").intValue, Is.EqualTo((int)Tile.ColliderType.Grid));
     }
 }
 #endif
