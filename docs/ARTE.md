@@ -12,7 +12,8 @@ Este documento lista todo el arte que usa el juego: de dónde sale cada imagen, 
 | Archivo | Tamaño | Importación | Uso |
 |---|---|---|---|
 | `Assets/Art/Custom/Jugador_Caminata.png`, `_Atras.png`, `_Derecha.png`, `_Izquierda.png` (arte del autor, exportado de Aseprite) | 64×16 cada una (4 fotogramas de 16×16: `Jugador_Caminata_0..3`, `Jugador_Caminata_Atras_0..3`, etc.) | Sprite Multiple cortado en 16×16, 16 PPU (1 unidad), **Point**, sin compresión, sin mipmaps, Clamp, pivote centrado | Jugador: caminata de frente (abajo), de espaldas (arriba), derecha e izquierda; reposo con el fotograma 0 de la última dirección |
-| `Packages/com.unity.2d.sprite/.../Textures/v2/Square.png` (paquete de Unity) | 256×256 | Sprite, 256 PPU (1 unidad), Bilinear, compresión por defecto | **Provisional** de rivales, ingredientes, marcas y bomba |
+| `Assets/Art/Custom/Baya_de_fuego.png`, `Baya_de_escarcha.png`, `Savia.png` (arte del autor) | 16×16 cada uno, con color propio | Sprite Single, 16 PPU (1 unidad), **Point**, sin compresión, sin mipmaps, Clamp, pivote centrado | Puntos de recogida de Fuego, Escarcha y Savia |
+| `Packages/com.unity.2d.sprite/.../Textures/v2/Square.png` (paquete de Unity) | 256×256 | Sprite, 256 PPU (1 unidad), Bilinear, compresión por defecto | **Provisional** de rivales, marcas y bomba |
 | `Packages/com.unity.2d.sprite/.../Textures/v2/Circle.png` (paquete de Unity) | 256×256 | Igual que Square | Marcador de aterrizaje del apuntado |
 | `Assets/Art/ThirdParty/Kenney_MonochromeRPG/tilemap_packed.png` | 272×128 (17×8 tiles de 16 px) | Sprite Multiple, 16 PPU, **Point**, sin compresión, sin mipmaps, Clamp, Full Rect | Tiles del mapa y sprite de la bruja |
 | `Assets/Art/Shop/Shop temp 1.png` | 632×317 | Sprite Single, **Bilinear**, sin compresión, sin mipmaps, Clamp, tamaño máximo 1024, sin ajustes propios de Android | Fondo nítido de la Tienda (generado con IA) |
@@ -21,6 +22,7 @@ Este documento lista todo el arte que usa el juego: de dónde sale cada imagen, 
 
 - **El tileset:** lo configura «Integrar mapa del bosque» (`ForestMapSetupEditor.ConfigureTileset`) en cada ejecución. Si cambias su importación a mano, la herramienta la vuelve a dejar como en la tabla.
 - **Los fondos de la Tienda:** lo mismo, con «Integrar diálogo de la bruja» (`ConfigureShopBackground`).
+- **Los ingredientes:** los configura «Integrar arte de ingredientes» (en `PlayerArtSetupEditor`) en cada ejecución.
 - **La caminata del jugador:** la configura «Integrar arte del jugador» (`PlayerArtSetupEditor`) en cada ejecución. Conserva los ids de los sprites ya cortados para no romper las referencias de la escena.
 
 ## Bosque (`SampleScene`)
@@ -32,7 +34,7 @@ Este documento lista todo el arte que usa el juego: de dónde sale cada imagen, 
 | Rivales 2 y 3 | `MeleeTestTarget_Duelo2` y `_Duelo3` | `Square.png` | Igual que el rival 1 | «Integrar tres duelos» los **clona** del rival 1 la primera vez | No: el clon solo se crea si no existe. Cambiar el rival 1 después no cambia los otros dos |
 | Marca del rival | `Lugar del duelo/Marca del rival` | Copia la del rival 1 | Copia el color y la escala del rival 1 | «Integrar reto al rival» | **Sí:** en cada ejecución vuelve a copiar el sprite, el color, el material y el orden del rival 1. Cámbialo en el rival 1 |
 | Puerta de la tienda | `Entrada a la tienda/Marca de la tienda` | Copia la del rival 1 | Gris del rival, 0,8×1,4 | «Integrar entrada a la tienda» | **Sí:** vuelve a copiar el sprite y el color del rival 1, y la escala 0,8×1,4 |
-| Ingredientes | `Pickup_Fuego_01..03`, `Pickup_Escarcha_01..03`, `Pickup_Savia_01..03` | `Square.png` | Blanco, 0,4×0,4 | «Distribuir el bosque» crea `_02` y `_03` como **copias** de `_01` la primera vez | No: después solo coloca y configura la reaparición. Para cambiar el aspecto, cambia los tres puntos o borra `_02`/`_03` y vuelve a ejecutarla |
+| Ingredientes | `Pickup_Fuego_01..03`, `Pickup_Escarcha_01..03`, `Pickup_Savia_01..03` | `Baya_de_fuego`, `Baya_de_escarcha` y `Savia`, según el elemento | Blanco (sin tinte), 0,4×0,4. Collider trigger de 1×1, sin cambios. Mientras espera para reaparecer, el punto **se oculta** (SpriteRenderer y colliders apagados) | «Integrar arte de ingredientes» pone el sprite de su elemento y el color blanco en los 9 puntos. «Distribuir el bosque» crea `_02` y `_03` copiando `_01` (solo la primera vez), así que heredan el sprite | **Sí:** el sprite y el color de los 9 puntos se reescriben. Para cambiar el arte, sustituye los PNG con el mismo nombre y vuelve a ejecutarla |
 | Bomba del jugador | Instancias de `FireBomb.prefab` | `Square.png` | Gris (0,745), 0,25×0,25 | Ninguna asigna el sprite | No |
 | Proyectil del rival | Objeto en ejecución «Enemy potion projectile (runtime)» | Sprite de `FireBomb.prefab` | Color y escala del prefab; tinte cian con Escarcha | «Integrar IA de pociones» copia el sprite, el color y la escala del prefab a cada rival | **Sí:** se vuelven a copiar del prefab. Cambia el prefab |
 | Marcador de pociones del rival | Objeto en ejecución «Enemy potion marker (runtime)» | Textura generada en código: anillo de 32×32, discontinuo o sólido | Naranja (Fuego), cian (Escarcha), verde (Savia); escala = diámetro del área | `EnemyPotionCaster` en ejecución | No aplica: los colores están en el Inspector del caster, y la herramienta no los pisa |
@@ -81,8 +83,8 @@ Cada tile mide 16×16 px, es decir, 1 unidad.
 
 ## Provisionales que conviene sustituir
 
-1. **Rivales, ingredientes, puerta de la tienda, marca del rival y bomba** usan todos el cuadrado blanco o gris de Unity. El jugador ya usa arte propio. Para usar arte final:
-   - cambia el sprite de cada rival y de cada `Pickup_*` en el Inspector;
+1. **Rivales, puerta de la tienda, marca del rival y bomba** usan todos el cuadrado blanco o gris de Unity. El jugador y los ingredientes ya usan arte propio. Para usar arte final:
+   - cambia el sprite de cada rival en el Inspector;
    - cambia el sprite de `FireBomb.prefab`.
    - Las marcas del rival y de la tienda copian el sprite del rival 1 al volver a ejecutar sus herramientas. **Ninguna herramienta copia el sprite del jugador a otro objeto.**
    - El jugador ya tiene las 4 direcciones. Para cambiarlas, sustituye las hojas `Jugador_Caminata*.png` con el mismo nombre y vuelve a ejecutar «Integrar arte del jugador». El sprite de reposo opcional, la velocidad y el margen se ajustan en el Inspector y la herramienta no los pisa.

@@ -64,6 +64,112 @@ public static class PlayerArtSetupEditor
 
     private static string FrameName(string sheet, int index) => $"{sheet}_{index}";
 
+    // ---------- Ingredientes (T26): un sprite de 16x16 por elemento ----------
+
+    private const string IngredientsOperation = "Integrar arte de ingredientes";
+    private static readonly (PotionEffect effect, string file)[] IngredientArt =
+    {
+        (PotionEffect.Fuego, "Baya_de_fuego"),
+        (PotionEffect.Escarcha, "Baya_de_escarcha"),
+        (PotionEffect.Savia, "Savia"),
+    };
+
+    [MenuItem("Tools/Miscellaneus/Integrar arte de ingredientes")]
+    public static void IntegrateIngredientArt()
+    {
+        var scene = SceneManager.GetActiveScene();
+        if (EditorApplication.isPlayingOrWillChangePlaymode || scene.path != ScenePath ||
+            PrefabStageUtility.GetCurrentPrefabStage() != null)
+        {
+            Debug.LogError("Abre SampleScene como escena activa, fuera de Play y del modo Prefab.");
+            return;
+        }
+        try
+        {
+            ConfigurePickups(scene, ConfigureIngredientSprites());
+            EditorSceneManager.MarkSceneDirty(scene);
+            Debug.Log("Arte de ingredientes integrado. Revisa SampleScene y guárdala.");
+        }
+        catch (Exception e)
+        {
+            Debug.LogError($"{IngredientsOperation}: {e.Message}");
+        }
+    }
+
+    /// <summary>Entrada para -executeMethod: importa, integra y guarda SampleScene. Lanza si falla.</summary>
+    public static void IntegrateIngredientArtInBatch()
+    {
+        var sprites = ConfigureIngredientSprites();
+        var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+        ConfigurePickups(scene, sprites);
+        if (!EditorSceneManager.SaveScene(scene))
+            throw new InvalidOperationException($"{IngredientsOperation}: no se pudo guardar {ScenePath}.");
+        Debug.Log($"{IngredientsOperation}: {ScenePath} guardada.");
+    }
+
+    // Sprite Single, 16 PPU (1 unidad), Point, sin compresion, sin mipmaps, pivote centrado.
+    private static Dictionary<PotionEffect, Sprite> ConfigureIngredientSprites()
+    {
+        var result = new Dictionary<PotionEffect, Sprite>();
+        foreach (var (effect, file) in IngredientArt)
+        {
+            string path = ArtFolder + file + ".png";
+            var importer = AssetImporter.GetAtPath(path) as TextureImporter ??
+                throw new InvalidOperationException($"Falta {path}.");
+            bool changed = false;
+            void Set<T>(T current, T desired, Action<T> apply)
+            {
+                if (EqualityComparer<T>.Default.Equals(current, desired)) return;
+                apply(desired);
+                changed = true;
+            }
+            Set(importer.textureType, TextureImporterType.Sprite, v => importer.textureType = v);
+            Set(importer.spriteImportMode, SpriteImportMode.Single, v => importer.spriteImportMode = v);
+            Set(importer.spritePixelsPerUnit, (float)FrameSize, v => importer.spritePixelsPerUnit = v);
+            Set(importer.filterMode, FilterMode.Point, v => importer.filterMode = v);
+            Set(importer.textureCompression, TextureImporterCompression.Uncompressed, v => importer.textureCompression = v);
+            Set(importer.mipmapEnabled, false, v => importer.mipmapEnabled = v);
+            Set(importer.wrapMode, TextureWrapMode.Clamp, v => importer.wrapMode = v);
+            Set(importer.alphaIsTransparency, true, v => importer.alphaIsTransparency = v);
+            var settings = new TextureImporterSettings();
+            importer.ReadTextureSettings(settings);
+            if (settings.spriteAlignment != (int)SpriteAlignment.Center)
+            {
+                settings.spriteAlignment = (int)SpriteAlignment.Center;
+                importer.SetTextureSettings(settings);
+                changed = true;
+            }
+            if (changed)
+                importer.SaveAndReimport();
+            result[effect] = AssetDatabase.LoadAssetAtPath<Sprite>(path) ??
+                throw new InvalidOperationException($"{path} no se importo como Sprite.");
+        }
+        return result;
+    }
+
+    // Los 9 puntos de recogida (Pickup_<elemento>_NN): el sprite de su elemento y color blanco
+    // (sin tinte). No toca escala, collider ni trigger. "Distribuir el bosque" crea las copias
+    // _02 y _03 a partir de _01, asi que tambien heredan este sprite.
+    private static void ConfigurePickups(Scene scene, Dictionary<PotionEffect, Sprite> sprites)
+    {
+        int count = 0;
+        foreach (var go in scene.GetRootGameObjects().Where(g => g.name.StartsWith("Pickup_")))
+        {
+            if (!go.TryGetComponent(out IngredientPickup pickup))
+                throw new InvalidOperationException($"Falta IngredientPickup en {go.name}.");
+            if (!go.name.StartsWith($"Pickup_{pickup.Ingredient}_"))
+                throw new InvalidOperationException($"{go.name} no coincide con su ingrediente {pickup.Ingredient}.");
+            if (!go.TryGetComponent(out SpriteRenderer renderer))
+                throw new InvalidOperationException($"Falta SpriteRenderer en {go.name}.");
+            Undo.RecordObject(renderer, IngredientsOperation);
+            renderer.sprite = sprites[pickup.Ingredient];
+            renderer.color = Color.white;
+            count++;
+        }
+        if (count != 9)
+            throw new InvalidOperationException($"Se esperaban 9 puntos de recogida, encontrados {count}.");
+    }
+
     // Las 4 hojas, con la lista de PlayerWalkAnimation a la que va cada una.
     private static Dictionary<string, Sprite[]> ConfigureAllSheets() =>
         Sheets.ToDictionary(s => s.field, s => ConfigureWalkSheet(s.sheet));
