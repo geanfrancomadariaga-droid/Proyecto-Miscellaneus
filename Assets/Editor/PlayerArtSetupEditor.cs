@@ -8,8 +8,9 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// Arte del jugador (T24). Importa la tira de caminata de Aseprite (4 fotogramas de 16x16) y
-/// pone en el Player de SampleScene el fotograma 0 y PlayerWalkAnimation. Es idempotente:
+/// Arte del jugador (T24, T25). Importa las 4 tiras de caminata de Aseprite (frente, espaldas,
+/// derecha e izquierda; 4 fotogramas de 16x16 cada una) y pone en el Player de SampleScene el
+/// fotograma 0 de frente y las 4 listas de PlayerWalkAnimation. Es idempotente:
 /// solo reimporta si un ajuste cambia y conserva los ids de los sprites ya cortados.
 /// No toca el collider, la escala ni el color del jugador.
 /// </summary>
@@ -17,7 +18,15 @@ public static class PlayerArtSetupEditor
 {
     private const string Operation = "Integrar arte del jugador";
     private const string ScenePath = "Assets/Scenes/SampleScene.unity";
-    private const string WalkPath = "Assets/Art/Custom/Jugador_Caminata.png";
+    private const string ArtFolder = "Assets/Art/Custom/";
+    // Hoja de cada lista de PlayerWalkAnimation (frente = abajo; Atras = de espaldas, arriba).
+    private static readonly (string field, string sheet)[] Sheets =
+    {
+        ("front", "Jugador_Caminata"),
+        ("up", "Jugador_Caminata_Atras"),
+        ("right", "Jugador_Caminata_Derecha"),
+        ("left", "Jugador_Caminata_Izquierda"),
+    };
     private const int FrameSize = 16, FrameCount = 4;
 
     [MenuItem("Tools/Miscellaneus/Integrar arte del jugador")]
@@ -32,7 +41,7 @@ public static class PlayerArtSetupEditor
         }
         try
         {
-            ConfigurePlayer(scene, ConfigureWalkSheet());
+            ConfigurePlayer(scene, ConfigureAllSheets());
             EditorSceneManager.MarkSceneDirty(scene);
             Debug.Log("Arte del jugador integrado. Revisa SampleScene y guárdala.");
         }
@@ -45,22 +54,27 @@ public static class PlayerArtSetupEditor
     /// <summary>Entrada para -executeMethod: importa, integra y guarda SampleScene. Lanza si falla.</summary>
     public static void IntegratePlayerArtInBatch()
     {
-        var frames = ConfigureWalkSheet();
+        var sheets = ConfigureAllSheets();
         var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
-        ConfigurePlayer(scene, frames);
+        ConfigurePlayer(scene, sheets);
         if (!EditorSceneManager.SaveScene(scene))
             throw new InvalidOperationException($"{Operation}: no se pudo guardar {ScenePath}.");
         Debug.Log($"{Operation}: {ScenePath} guardada.");
     }
 
-    private static string FrameName(int index) => $"Jugador_Caminata_{index}";
+    private static string FrameName(string sheet, int index) => $"{sheet}_{index}";
+
+    // Las 4 hojas, con la lista de PlayerWalkAnimation a la que va cada una.
+    private static Dictionary<string, Sprite[]> ConfigureAllSheets() =>
+        Sheets.ToDictionary(s => s.field, s => ConfigureWalkSheet(s.sheet));
 
     // Sprite Multiple, cortado en 4 de 16x16, 16 PPU (1 fotograma = 1 unidad), Point, sin
     // compresion, sin mipmaps y pivote centrado: pixel art nitido y del mismo tamano que antes.
-    private static Sprite[] ConfigureWalkSheet()
+    private static Sprite[] ConfigureWalkSheet(string sheet)
     {
-        var importer = AssetImporter.GetAtPath(WalkPath) as TextureImporter ??
-            throw new InvalidOperationException($"Falta {WalkPath}.");
+        string path = ArtFolder + sheet + ".png";
+        var importer = AssetImporter.GetAtPath(path) as TextureImporter ??
+            throw new InvalidOperationException($"Falta {path}.");
 
         bool changed = false;
         void Set<T>(T current, T desired, Action<T> apply)
@@ -89,10 +103,10 @@ public static class PlayerArtSetupEditor
         {
             var rect = new Rect(i * FrameSize, 0, FrameSize, FrameSize);
             // Conservar el id si ya existe ese corte: las referencias de la escena no se rompen.
-            var existing = current.FirstOrDefault(c => c.name == FrameName(i) && c.rect == rect);
+            var existing = current.FirstOrDefault(c => c.name == FrameName(sheet, i) && c.rect == rect);
             return new SpriteRect
             {
-                name = FrameName(i),
+                name = FrameName(sheet, i),
                 rect = rect,
                 alignment = SpriteAlignment.Center,
                 pivot = new Vector2(.5f, .5f),
@@ -111,14 +125,14 @@ public static class PlayerArtSetupEditor
             importer.SaveAndReimport();
         }
 
-        var sprites = AssetDatabase.LoadAllAssetsAtPath(WalkPath).OfType<Sprite>().ToDictionary(s => s.name);
-        return Enumerable.Range(0, FrameCount).Select(i => sprites.TryGetValue(FrameName(i), out var s) ? s :
-            throw new InvalidOperationException($"Falta el sprite {FrameName(i)} en {WalkPath}.")).ToArray();
+        var sprites = AssetDatabase.LoadAllAssetsAtPath(path).OfType<Sprite>().ToDictionary(s => s.name);
+        return Enumerable.Range(0, FrameCount).Select(i => sprites.TryGetValue(FrameName(sheet, i), out var s) ? s :
+            throw new InvalidOperationException($"Falta el sprite {FrameName(sheet, i)} en {path}.")).ToArray();
     }
 
-    // Solo cambia el sprite del Player y su animacion. Las listas opcionales y el reposo
-    // ajustados a mano se respetan.
-    private static void ConfigurePlayer(Scene scene, Sprite[] frames)
+    // Solo cambia el sprite del Player y su animacion: pone las 4 listas (frente, arriba, derecha,
+    // izquierda). Respeta la velocidad, el margen de direccion y el sprite de reposo opcional.
+    private static void ConfigurePlayer(Scene scene, Dictionary<string, Sprite[]> sheets)
     {
         var players = scene.GetRootGameObjects().Where(go => go.name == "Player").ToArray();
         if (players.Length != 1)
@@ -131,17 +145,22 @@ public static class PlayerArtSetupEditor
             throw new InvalidOperationException("Falta PlayerController en Player.");
 
         Undo.RecordObject(renderer, Operation);
-        renderer.sprite = frames[0];
+        // Al empezar el juego mira al frente.
+        renderer.sprite = sheets["front"][0];
 
         var animation = player.TryGetComponent(out PlayerWalkAnimation existing)
             ? existing : Undo.AddComponent<PlayerWalkAnimation>(player);
         var data = new SerializedObject(animation);
         data.FindProperty("target").objectReferenceValue = renderer;
         data.FindProperty("controller").objectReferenceValue = controller;
-        var front = data.FindProperty("front");
-        front.arraySize = frames.Length;
-        for (int i = 0; i < frames.Length; i++)
-            front.GetArrayElementAtIndex(i).objectReferenceValue = frames[i];
+        foreach (var pair in sheets)
+        {
+            var list = data.FindProperty(pair.Key) ??
+                throw new InvalidOperationException($"No existe PlayerWalkAnimation.{pair.Key}.");
+            list.arraySize = pair.Value.Length;
+            for (int i = 0; i < pair.Value.Length; i++)
+                list.GetArrayElementAtIndex(i).objectReferenceValue = pair.Value[i];
+        }
         data.ApplyModifiedProperties();
     }
 }

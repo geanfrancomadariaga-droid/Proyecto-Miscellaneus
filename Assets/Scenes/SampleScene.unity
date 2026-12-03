@@ -30357,11 +30357,24 @@ MonoBehaviour:
   - {fileID: 5256218168261023067, guid: d53d1d39cf4d5b14e83a85bbff6bf427, type: 3}
   - {fileID: 6860518123562623768, guid: d53d1d39cf4d5b14e83a85bbff6bf427, type: 3}
   - {fileID: 7835080214340255465, guid: d53d1d39cf4d5b14e83a85bbff6bf427, type: 3}
-  up: []
-  left: []
-  right: []
+  up:
+  - {fileID: -7939283431360304414, guid: 540400717be93504185ece14e1de685a, type: 3}
+  - {fileID: 728466616434853685, guid: 540400717be93504185ece14e1de685a, type: 3}
+  - {fileID: 4069248310327998600, guid: 540400717be93504185ece14e1de685a, type: 3}
+  - {fileID: -3558314582570329545, guid: 540400717be93504185ece14e1de685a, type: 3}
+  left:
+  - {fileID: -7089672048993764181, guid: e5f44351ee27cc94aa6b0bf3748fe4cc, type: 3}
+  - {fileID: 6629020968527855893, guid: e5f44351ee27cc94aa6b0bf3748fe4cc, type: 3}
+  - {fileID: 1286791814272836431, guid: e5f44351ee27cc94aa6b0bf3748fe4cc, type: 3}
+  - {fileID: 354002838867626134, guid: e5f44351ee27cc94aa6b0bf3748fe4cc, type: 3}
+  right:
+  - {fileID: 8617994153807006097, guid: d375bc768e1674a46b7d2d7c94b31d3d, type: 3}
+  - {fileID: -5984177851349901908, guid: d375bc768e1674a46b7d2d7c94b31d3d, type: 3}
+  - {fileID: -1640889846649860857, guid: d375bc768e1674a46b7d2d7c94b31d3d, type: 3}
+  - {fileID: 3486955189010746234, guid: d375bc768e1674a46b7d2d7c94b31d3d, type: 3}
   idle: {fileID: 0}
   framesPerSecond: 8
+  directionMargin: 0.15
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

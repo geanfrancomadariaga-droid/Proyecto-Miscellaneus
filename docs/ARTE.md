@@ -11,7 +11,7 @@ Este documento lista todo el arte que usa el juego: de dónde sale cada imagen, 
 
 | Archivo | Tamaño | Importación | Uso |
 |---|---|---|---|
-| `Assets/Art/Custom/Jugador_Caminata.png` (arte del autor, exportado de Aseprite) | 64×16 (4 fotogramas de 16×16, `Jugador_Caminata_0..3`) | Sprite Multiple cortado en 16×16, 16 PPU (1 unidad), **Point**, sin compresión, sin mipmaps, Clamp, pivote centrado | Jugador: caminata de frente y reposo (fotograma 0) |
+| `Assets/Art/Custom/Jugador_Caminata.png`, `_Atras.png`, `_Derecha.png`, `_Izquierda.png` (arte del autor, exportado de Aseprite) | 64×16 cada una (4 fotogramas de 16×16: `Jugador_Caminata_0..3`, `Jugador_Caminata_Atras_0..3`, etc.) | Sprite Multiple cortado en 16×16, 16 PPU (1 unidad), **Point**, sin compresión, sin mipmaps, Clamp, pivote centrado | Jugador: caminata de frente (abajo), de espaldas (arriba), derecha e izquierda; reposo con el fotograma 0 de la última dirección |
 | `Packages/com.unity.2d.sprite/.../Textures/v2/Square.png` (paquete de Unity) | 256×256 | Sprite, 256 PPU (1 unidad), Bilinear, compresión por defecto | **Provisional** de rivales, ingredientes, marcas y bomba |
 | `Packages/com.unity.2d.sprite/.../Textures/v2/Circle.png` (paquete de Unity) | 256×256 | Igual que Square | Marcador de aterrizaje del apuntado |
 | `Assets/Art/ThirdParty/Kenney_MonochromeRPG/tilemap_packed.png` | 272×128 (17×8 tiles de 16 px) | Sprite Multiple, 16 PPU, **Point**, sin compresión, sin mipmaps, Clamp, Full Rect | Tiles del mapa y sprite de la bruja |
@@ -27,7 +27,7 @@ Este documento lista todo el arte que usa el juego: de dónde sale cada imagen, 
 
 | Elemento | Objeto | Sprite | Color y escala | Herramienta | ¿Pisa cambios manuales? |
 |---|---|---|---|---|---|
-| Jugador | `Player` (SpriteRenderer + `PlayerWalkAnimation`) | `Jugador_Caminata_0` (en ejecución, `PlayerWalkAnimation` recorre del 0 al 3 a 8 fotogramas/s mientras se mueve) | Blanco, 1×1 (1 unidad). Collider BoxCollider2D de 1×1, sin cambios | «Integrar arte del jugador» pone el fotograma 0 y la lista de frente | **Sí:** el sprite del SpriteRenderer y la lista de frente se reescriben. **No** toca las listas opcionales (arriba, izquierda, derecha), el reposo ni la velocidad. El color no lo asigna nadie: lo controla `SlowTint` (azul claro mientras está ralentizado) |
+| Jugador | `Player` (SpriteRenderer + `PlayerWalkAnimation`) | `Jugador_Caminata_0` al empezar (mira al frente). En ejecución, `PlayerWalkAnimation` elige la hoja por el eje dominante (empate = lateral, con margen de 0,15 para no parpadear) y recorre sus 4 fotogramas a 8/s; quieto, fotograma 0 de la última dirección | Blanco, 1×1 (1 unidad). Collider BoxCollider2D de 1×1, sin cambios. Sin volteo: cada lado tiene su hoja | «Integrar arte del jugador» pone el fotograma 0 de frente y las 4 listas (frente, arriba, derecha, izquierda) | **Sí:** el sprite del SpriteRenderer y las 4 listas se reescriben. **No** toca el sprite de reposo opcional, la velocidad ni el margen de dirección. El color no lo asigna nadie: lo controla `SlowTint` (azul claro mientras está ralentizado) |
 | Rival 1 | `MeleeTestTarget` | `Square.png` | Gris (0,4), 0,6×0,6 | Ninguna asigna el sprite | No |
 | Rivales 2 y 3 | `MeleeTestTarget_Duelo2` y `_Duelo3` | `Square.png` | Igual que el rival 1 | «Integrar tres duelos» los **clona** del rival 1 la primera vez | No: el clon solo se crea si no existe. Cambiar el rival 1 después no cambia los otros dos |
 | Marca del rival | `Lugar del duelo/Marca del rival` | Copia la del rival 1 | Copia el color y la escala del rival 1 | «Integrar reto al rival» | **Sí:** en cada ejecución vuelve a copiar el sprite, el color, el material y el orden del rival 1. Cámbialo en el rival 1 |
@@ -85,5 +85,5 @@ Cada tile mide 16×16 px, es decir, 1 unidad.
    - cambia el sprite de cada rival y de cada `Pickup_*` en el Inspector;
    - cambia el sprite de `FireBomb.prefab`.
    - Las marcas del rival y de la tienda copian el sprite del rival 1 al volver a ejecutar sus herramientas. **Ninguna herramienta copia el sprite del jugador a otro objeto.**
-   - Para las otras direcciones del jugador, rellena en el Inspector de `PlayerWalkAnimation` las listas de arriba, izquierda y derecha y, si quieres, el sprite de reposo. La herramienta no las pisa.
+   - El jugador ya tiene las 4 direcciones. Para cambiarlas, sustituye las hojas `Jugador_Caminata*.png` con el mismo nombre y vuelve a ejecutar «Integrar arte del jugador». El sprite de reposo opcional, la velocidad y el margen se ajustan en el Inspector y la herramienta no los pisa.
 2. **Fondo de la Tienda:** los archivos se llaman «temp». Sustitúyelos por la versión final con el mismo nombre, o cambia las rutas en `GameScenesSetupEditor.cs` (`ShopSharpPath` y `ShopBlurredPath`).
