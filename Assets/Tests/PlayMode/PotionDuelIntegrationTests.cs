@@ -50,6 +50,8 @@ public class IntegratedPotionTestScene : IPrebuildSetup, IPostBuildCleanup
 public class PotionDuelIntegrationTests : SampleDuelTestFixture
 {
     protected override string ScenePath => IntegratedPotionTestScene.Path;
+    // Comprueban la vida exacta del jugador: sin pociones enemigas (ver EnemyPotionsEnabled).
+    protected override bool EnemyPotionsEnabled => false;
 
     protected override AsyncOperation LoadAdditive(int index) =>
         EditorSceneManager.LoadSceneAsyncInPlayMode(ScenePath, new LoadSceneParameters(LoadSceneMode.Additive));

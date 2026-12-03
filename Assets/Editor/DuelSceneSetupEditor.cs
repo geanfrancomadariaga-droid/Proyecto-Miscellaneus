@@ -195,6 +195,7 @@ public static class DuelSceneSetupEditor
             for (int i = 0; i < rivals.Length; i++)
                 list.GetArrayElementAtIndex(i).objectReferenceValue = rivals[i];
             serialized.ApplyModifiedProperties();
+            ConnectEnemyPotions(player, sequence, rivals);
 
             // El Bosque elabora sin UI (T16): la elaboracion visible esta en Alquimia.
             CheckRef(crafting, "inventory", Require<PlayerIngredientInventory>(player));
@@ -240,6 +241,105 @@ public static class DuelSceneSetupEditor
             Undo.RevertAllDownToGroup(group);
             error = e.Message;
             return false;
+        }
+    }
+
+    private const string PotionAIOperation = "Integrar IA de pociones";
+
+    [MenuItem("Tools/Miscellaneus/Integrar IA de pociones")]
+    public static void IntegrateEnemyPotions()
+    {
+        var scene = SceneManager.GetActiveScene();
+        if (EditorApplication.isPlayingOrWillChangePlaymode || scene.path != ScenePath ||
+            PrefabStageUtility.GetCurrentPrefabStage() != null)
+        {
+            Debug.LogError("Abre SampleScene como escena activa, fuera de Play y del modo Prefab.");
+            return;
+        }
+        if (TryIntegrateEnemyPotions(scene, out string error))
+            Debug.Log("IA de pociones integrada en los tres rivales. Revisa SampleScene y guárdala.");
+        else
+            Debug.LogError($"{PotionAIOperation}: {error}");
+    }
+
+    /// <summary>Entrada para -executeMethod: abre SampleScene, integra y guarda. Lanza si falla.</summary>
+    public static void IntegrateEnemyPotionsInBatch()
+    {
+        var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+        if (!TryIntegrateEnemyPotions(scene, out string error))
+            throw new InvalidOperationException($"{PotionAIOperation}: {error}");
+        if (!EditorSceneManager.SaveScene(scene))
+            throw new InvalidOperationException($"{PotionAIOperation}: no se pudo guardar {ScenePath}.");
+        Debug.Log($"{PotionAIOperation}: {ScenePath} guardada.");
+    }
+
+    private static bool TryIntegrateEnemyPotions(Scene scene, out string error)
+    {
+        error = null;
+        Undo.IncrementCurrentGroup();
+        int group = Undo.GetCurrentGroup();
+        Undo.SetCurrentGroupName(PotionAIOperation);
+        try
+        {
+            var player = Root(scene, "Player");
+            var sequence = Require<DuelSequenceController>(Root(scene, "Canvas"));
+            var list = new SerializedObject(sequence).FindProperty("rivals");
+            if (list.arraySize != 3)
+                throw new InvalidOperationException("Revisa los tres rivales de DuelSequenceController.");
+            var rivals = new EnemyVictoryController[3];
+            for (int i = 0; i < 3; i++)
+                rivals[i] = list.GetArrayElementAtIndex(i).objectReferenceValue as EnemyVictoryController ??
+                    throw new InvalidOperationException($"Revisa el rival {i + 1} de la secuencia.");
+            ConnectEnemyPotions(player, sequence, rivals);
+            EditorSceneManager.MarkSceneDirty(scene);
+            Undo.CollapseUndoOperations(group);
+            return true;
+        }
+        catch (Exception e)
+        {
+            Undo.FlushUndoRecordObjects();
+            Undo.RevertAllDownToGroup(group);
+            error = e.Message;
+            return false;
+        }
+    }
+
+    // Cada rival lanza pociones con los valores de su duelo (EnemyDuelSettings.ForDuel).
+    // El proyectil usa el sprite, el color y la escala de la bomba del jugador.
+    private static void ConnectEnemyPotions(GameObject player, DuelSequenceController sequence,
+        EnemyVictoryController[] rivals)
+    {
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/FireBomb.prefab") ??
+            throw new InvalidOperationException("Falta Assets/Prefabs/FireBomb.prefab.");
+        var bombSprite = Require<SpriteRenderer>(prefab);
+        for (int i = 0; i < rivals.Length; i++)
+        {
+            var caster = Ensure<EnemyPotionCaster>(rivals[i].gameObject);
+            Link(caster, "player", player.transform);
+            Link(caster, "playerHealth", Require<Health>(player));
+            Link(caster, "sequence", sequence);
+            Link(caster, "projectileSprite", bombSprite.sprite);
+            var data = new SerializedObject(caster);
+            data.FindProperty("projectileColor").colorValue = bombSprite.color;
+            data.FindProperty("projectileScale").floatValue = prefab.transform.localScale.x;
+            WriteSettings(data.FindProperty("settings"), EnemyDuelSettings.ForDuel(i + 1));
+            data.ApplyModifiedProperties();
+        }
+    }
+
+    // Copia todos los campos publicos de los ajustes (float, int y bool) al componente.
+    private static void WriteSettings(SerializedProperty target, EnemyDuelSettings values)
+    {
+        foreach (var field in typeof(EnemyDuelSettings).GetFields(
+                     System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public))
+        {
+            var property = target.FindPropertyRelative(field.Name) ??
+                throw new InvalidOperationException($"No existe EnemyDuelSettings.{field.Name}.");
+            object value = field.GetValue(values);
+            if (value is float f) property.floatValue = f;
+            else if (value is int n) property.intValue = n;
+            else if (value is bool b) property.boolValue = b;
+            else throw new InvalidOperationException($"Tipo no soportado en EnemyDuelSettings.{field.Name}.");
         }
     }
 

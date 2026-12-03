@@ -73,8 +73,18 @@ public abstract class SampleDuelTestFixture
         charges = stock.GetComponent<EquippedPotionCharges>();
         player = stock.GetComponent<Health>();
         rivals = All<EnemyVictoryController>().OrderBy(r => r.GetComponent<Health>().MaxHealth).ToArray();
+        if (!EnemyPotionsEnabled)
+            foreach (var caster in All<EnemyPotionCaster>())
+                caster.enabled = false;
         yield return null;
     }
+
+    /// <summary>
+    /// False en los fixtures que comprueban la vida exacta del jugador con el rival cerca:
+    /// sin esto, el rival le lanzaria Fuego (T21a) y la prueba fallaria por otra razon.
+    /// Lo que hace EnemyPotionCaster lo prueban EnemyPotionCasterTests.
+    /// </summary>
+    protected virtual bool EnemyPotionsEnabled => true;
 
     [UnityTearDown]
     public IEnumerator TearDown()
@@ -142,6 +152,9 @@ public abstract class SampleDuelTestFixture
 
 public class DuelSequenceControllerTests : SampleDuelTestFixture
 {
+    // Comprueban la vida exacta del jugador: sin pociones enemigas (ver EnemyPotionsEnabled).
+    protected override bool EnemyPotionsEnabled => false;
+
     [Test]
     public void MenuToCompletion_UsesRealButtonsAndDoesNotSkipOrResetResources()
     {

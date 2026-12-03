@@ -557,6 +557,7 @@ GameObject:
   - component: {fileID: 192523338}
   - component: {fileID: 192523337}
   - component: {fileID: 192523343}
+  - component: {fileID: 192523344}
   m_Layer: 0
   m_Name: MeleeTestTarget_Duelo2
   m_TagString: Untagged
@@ -832,6 +833,35 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Miscellaneus.Game::PotionCombatEffects
   sequence: {fileID: 585715573}
+--- !u!114 &192523344
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 192523331}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6a2f2e7a277cf4d4f9ffb6769b48bf7e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Miscellaneus.Game::EnemyPotionCaster
+  player: {fileID: 2138918600}
+  playerHealth: {fileID: 2138918604}
+  sequence: {fileID: 585715573}
+  settings:
+    outerRadius: 5
+    outerExitMargin: 0.3
+    trackingSeconds: 0.3
+    warningSeconds: 0.5
+    flightSeconds: 0.3
+    areaRadius: 0.65
+    sharedCooldown: 2.2
+    fireDamage: 10
+  projectileSprite: {fileID: 7482667652216324306, guid: 311925a002f4447b3a28927169b83ea6, type: 3}
+  projectileColor: {r: 0.745283, g: 0.745283, b: 0.745283, a: 1}
+  projectileScale: 0.25
+  fireColor: {r: 1, g: 0.45, b: 0.1, a: 1}
+  sortingOrder: 15
 --- !u!1 &219753602
 GameObject:
   m_ObjectHideFlags: 0
@@ -1430,6 +1460,7 @@ GameObject:
   - component: {fileID: 300000040}
   - component: {fileID: 300000043}
   - component: {fileID: 300000044}
+  - component: {fileID: 300000045}
   m_Layer: 0
   m_Name: MeleeTestTarget
   m_TagString: Untagged
@@ -1814,6 +1845,35 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Miscellaneus.Game::PotionCombatEffects
   sequence: {fileID: 585715573}
+--- !u!114 &300000045
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 300000031}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6a2f2e7a277cf4d4f9ffb6769b48bf7e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Miscellaneus.Game::EnemyPotionCaster
+  player: {fileID: 2138918600}
+  playerHealth: {fileID: 2138918604}
+  sequence: {fileID: 585715573}
+  settings:
+    outerRadius: 5
+    outerExitMargin: 0.3
+    trackingSeconds: 0.3
+    warningSeconds: 0.6
+    flightSeconds: 0.3
+    areaRadius: 0.55
+    sharedCooldown: 2.5
+    fireDamage: 10
+  projectileSprite: {fileID: 7482667652216324306, guid: 311925a002f4447b3a28927169b83ea6, type: 3}
+  projectileColor: {r: 0.745283, g: 0.745283, b: 0.745283, a: 1}
+  projectileScale: 0.25
+  fireColor: {r: 1, g: 0.45, b: 0.1, a: 1}
+  sortingOrder: 15
 --- !u!1 &331320438
 GameObject:
   m_ObjectHideFlags: 0
@@ -19892,6 +19952,7 @@ GameObject:
   - component: {fileID: 751599566}
   - component: {fileID: 751599565}
   - component: {fileID: 751599576}
+  - component: {fileID: 751599577}
   m_Layer: 0
   m_Name: MeleeTestTarget_Duelo3
   m_TagString: Untagged
@@ -20167,6 +20228,35 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Miscellaneus.Game::PotionCombatEffects
   sequence: {fileID: 585715573}
+--- !u!114 &751599577
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 751599564}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6a2f2e7a277cf4d4f9ffb6769b48bf7e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Miscellaneus.Game::EnemyPotionCaster
+  player: {fileID: 2138918600}
+  playerHealth: {fileID: 2138918604}
+  sequence: {fileID: 585715573}
+  settings:
+    outerRadius: 5
+    outerExitMargin: 0.3
+    trackingSeconds: 0.3
+    warningSeconds: 0.4
+    flightSeconds: 0.3
+    areaRadius: 0.7
+    sharedCooldown: 2
+    fireDamage: 10
+  projectileSprite: {fileID: 7482667652216324306, guid: 311925a002f4447b3a28927169b83ea6, type: 3}
+  projectileColor: {r: 0.745283, g: 0.745283, b: 0.745283, a: 1}
+  projectileScale: 0.25
+  fireColor: {r: 1, g: 0.45, b: 0.1, a: 1}
+  sortingOrder: 15
 --- !u!1 &755377081
 GameObject:
   m_ObjectHideFlags: 0

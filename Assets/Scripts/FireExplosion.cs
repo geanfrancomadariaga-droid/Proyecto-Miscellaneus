@@ -55,29 +55,6 @@ public sealed class FireExplosion : MonoBehaviour
             effects.Apply(formula, isPlayer);
     }
 
-    private bool Touches(Health target)
-    {
-        if (target == null || target.IsDead || !target.isActiveAndEnabled)
-            return false;
-
-        // Comprueba el objetivo directamente, sin depender de queriesHitTriggers.
-        Vector2 center = transform.position;
-        float effectiveRadius = Mathf.Max(0.01f, radius);
-        target.GetComponentsInChildren<Collider2D>(false, hits);
-        foreach (Collider2D hit in hits)
-        {
-            if (!hit.enabled || !hit.gameObject.activeInHierarchy ||
-                hit.GetComponentInParent<Health>() != target)
-                continue;
-
-            if (hit.attachedRigidbody != null && !hit.attachedRigidbody.simulated)
-                continue;
-
-            // La igualdad incluye el contacto tangente con el borde del radio.
-            Vector2 closestPoint = Physics2D.ClosestPoint(center, hit);
-            if ((closestPoint - center).sqrMagnitude <= effectiveRadius * effectiveRadius)
-                return true;
-        }
-        return false;
-    }
+    private bool Touches(Health target) =>
+        PotionAreaHit.Touches(target, transform.position, radius, hits);
 }
